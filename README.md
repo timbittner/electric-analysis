@@ -92,9 +92,11 @@ Datenschutz: Die Seite liegt bei GitHub Pages. GitHub speichert beim Aufruf die 
 
 Die Anschrift steht so nur auf der Seite und nicht in der Git-Historie, aus der sie kaum wieder zu entfernen wäre. Trag sie deshalb nicht direkt in `site/impressum.txt` ein. Die Vorlage ist keine Rechtsberatung.
 
-## Lizenz der Daten
+## Lizenz
 
-Die Fahrzeugdaten in `site/fahrzeuge.json` und `data/*.js` stehen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), weil sie Werte aus [evdb von Gaia Charge](https://github.com/gaia-charge/evdb) enthalten. Diese Werte sind ausgewählt und zum Teil umgerechnet, in der Datei tragen sie die Quellenart `evdb`. Die Lizenz gilt für die Zusammenstellung, nicht für die verlinkten Quellen. Die Schriften stehen unter der SIL Open Font License, siehe `site/fonts/OFL.txt`. Für den Programmcode ist noch keine Lizenz festgelegt.
+Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Für Daten und Schriften gelten eigene Lizenzen.
+
+Die Fahrzeugdaten in `site/fahrzeuge.json` und `data/` stehen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), weil sie Werte aus [evdb von Gaia Charge](https://github.com/gaia-charge/evdb) enthalten. Diese Werte sind ausgewählt und zum Teil umgerechnet, in der Datei tragen sie die Quellenart `evdb`. Die Lizenz gilt für die Zusammenstellung, nicht für die verlinkten Quellen. Die Schriften stehen unter der SIL Open Font License, siehe `site/fonts/OFL.txt`.
 
 ## Bekannte Schwächen der Daten
 
