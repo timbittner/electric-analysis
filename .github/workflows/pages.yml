@@ -20,7 +20,7 @@ jobs:
       IMPRESSUM: ${{ secrets.IMPRESSUM }}
     environment:
       name: github-pages
-      url: ${{ steps.seite.outputs.page_url }}
+      url: ${{ steps.seite.outputs.page_url || steps.nochmal.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - run: npm test
@@ -41,5 +41,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # GitHub findet das Paket direkt nach dem Hochladen manchmal nicht oder antwortet mit 502. Dann einmal warten und wiederholen.
       - id: seite
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.seite.outcome == 'failure'
+        run: sleep 30
+      - id: nochmal
+        if: steps.seite.outcome == 'failure'
         uses: actions/deploy-pages@v5
