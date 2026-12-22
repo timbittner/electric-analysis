@@ -200,6 +200,15 @@ export function pareto(punkteListe) {
   for (const p of [...punkteListe].sort((a, b) => a.x - b.x || b.y - a.y)) if (p.y > best) { linie.push(p); best = p.y; }
   return linie;
 }
+/** Sortiert die Linie nach dem Abstand zur Ecke links oben. Die Ecke ist so günstig wie die günstigsten 5 % aller Autos und so gut wie die besten 5 %.
+ *  Beide Achsen zählen gleich viel. Einzelne Ausreißer verschieben die Ecke kaum, weil nur die mittleren 90 % den Maßstab setzen.
+ *  Unter etwa 20 Autos greift das nicht, dann zählt ein Ausreißer mit. */
+export function nachMitte(linie, alle) {
+  const quantil = (f, t) => { const s = alle.map(f).sort((a, b) => a - b), i = (s.length - 1) * t, u = Math.floor(i); return s[u] + ((s[u + 1] ?? s[u]) - s[u]) * (i - u); };
+  const x0 = quantil(p => p.x, 0.05), y1 = quantil(p => p.y, 0.95), bx = quantil(p => p.x, 0.95) - x0 || 1, by = y1 - quantil(p => p.y, 0.05) || 1;
+  const abstand = p => Math.hypot(Math.max(0, p.x - x0) / bx, Math.max(0, y1 - p.y) / by);
+  return [...linie].sort((a, b) => abstand(a) - abstand(b) || a.x - b.x);
+}
 
 // ---------- Datenprüfung ----------
 export const FELDER = {

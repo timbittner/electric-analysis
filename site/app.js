@@ -1,4 +1,4 @@
-import { STANDARD, AUFGABEN, KATEGORIEN, FELDER, bewerte, bonusVon, haendlerVon, kaufpreis, nutzungsjahre, pareto, pruefe, restkapazitaet, restwert } from './modell.js';
+import { STANDARD, AUFGABEN, KATEGORIEN, FELDER, bewerte, bonusVon, haendlerVon, kaufpreis, nutzungsjahre, pareto, nachMitte, pruefe, restkapazitaet, restwert } from './modell.js';
 
 const $ = id => document.getElementById(id), kopie = x => JSON.parse(JSON.stringify(x));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -76,7 +76,7 @@ function uebernimm(d) {
   n.k = { ...n.k, ...k, tempo: { ...n.k.tempo, ...k.tempo }, aufgaben: { ...n.k.aufgaben, ...k.aufgaben }, kosten: { ...n.k.kosten, ...k.kosten } };
   if (!['markt', 'bonus', 'liste'].includes(k.kosten?.rabatt)) n.k.kosten.rabatt = k.kosten?.bonus === false ? 'liste' : 'markt';
   delete n.k.kosten.bonus;
-  S = { ...n, profil: d.profil ?? 'eigen', laden: d.laden ?? 'eigen', x: ACHSEN[d.x] ? d.x : 'kosten', y: MASSE[d.y] ? d.y : d.x === 'zeit' ? 'zeit' : 'score', wahl: d.wahl ?? null, ohne: Array.isArray(d.ohne) ? d.ohne : [], ohneZustand: Array.isArray(d.ohneZustand) ? d.ohneZustand : [], liefer: [3, 6].includes(d.liefer) ? d.liefer : 0, sort: SPALTEN.some(s => s.id === d.sort?.id) ? { id: d.sort.id, ab: !!d.sort.ab } : n.sort, folge: d.folge === 'ab' ? 'ab' : 'auf' };
+  S = { ...n, profil: d.profil ?? 'eigen', laden: d.laden ?? 'eigen', x: ACHSEN[d.x] ? d.x : 'kosten', y: MASSE[d.y] ? d.y : d.x === 'zeit' ? 'zeit' : 'score', wahl: d.wahl ?? null, ohne: Array.isArray(d.ohne) ? d.ohne : [], ohneZustand: Array.isArray(d.ohneZustand) ? d.ohneZustand : [], liefer: [3, 6].includes(d.liefer) ? d.liefer : 0, sort: SPALTEN.some(s => s.id === d.sort?.id) ? { id: d.sort.id, ab: !!d.sort.ab } : n.sort, folge: ['ab', 'mitte'].includes(d.folge) ? d.folge : 'auf' };
 }
 const merke = () => { try { localStorage.setItem('ea-einstellungen', JSON.stringify(S)); } catch {} };
 
@@ -156,7 +156,8 @@ function zeichne() {
   }
   svg.classList.toggle('gezoomt', !!blick); $('zoom-ganz').disabled = $('zoom-raus').disabled = !blick; $('zoom-rein').disabled = !!blick && (x1 - x0) / (karte.ganz.x1 - karte.ganz.x0) < 1.01 / ZOOM;
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => H - B - (y - y0) / (y1 - y0) * (H - T - B);
-  for (const p of [...linie].sort((a, b) => (b.id === S.wahl) - (a.id === S.wahl))) if (P.some(o => o.id === p.id) && ![...mitNr].some(id => { const o = linie.find(l => l.id === id); return Math.hypot(X(o.x) - X(p.x), Y(o.y) - Y(p.y)) < 23; })) mitNr.add(p.id);
+  const folge = reihe(), nummer = id => folge.findIndex(p => p.id === id) + 1;
+  for (const p of [...folge].sort((a, b) => (b.id === S.wahl) - (a.id === S.wahl))) if (P.some(o => o.id === p.id) && ![...mitNr].some(id => { const o = linie.find(l => l.id === id); return Math.hypot(X(o.x) - X(p.x), Y(o.y) - Y(p.y)) < 23; })) mitNr.add(p.id);
   const klein = P.length > 120 ? (W < 560 ? 4 : 5.5) : 6.5, gross = p => mitNr.has(p.id) ? 11 : auf.has(p.id) ? klein + 1 : klein;
   const ecke = !blick && !linie.some(p => X(p.x) < L + 185 && Y(p.y) < T + 40);
   const med = a => { const s = [...a].sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -169,7 +170,7 @@ function zeichne() {
   h += `<text class="achse" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${A.titel}</text><text class="achse" x="0" y="14">${M.titel()}${M.dir < 0 ? ', kürzer ist oben' : ''}</text>${!ecke ? '' : `<text class="ecke" x="${L + 10}" y="${T + 21}" data-tipp="Je weiter links oben, desto besser.">${M.ecke}</text>`}`;
   h += `<polyline points="${linie.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}" fill="none" stroke="var(--blau)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" clip-path="url(#ausschnitt)"/>`;
   // Beschriftung: erste freie Position, unschlagbare und das gewählte zuerst, sonst höchstens 10. Der Rest hat den Hover-Text.
-  const rang = p => (p.id === S.wahl) * 2 + auf.has(p.id), boxen = P.map(p => { const r = mitNr.has(p.id) ? 11 : 8; return [X(p.x) - r, Y(p.y) - r, X(p.x) + r, Y(p.y) + r]; }), texte = {};
+  const rang = p => (p.id === S.wahl) * 4 + (p.id === folge[0]?.id) * 2 + auf.has(p.id), boxen = P.map(p => { const r = mitNr.has(p.id) ? 11 : 8; return [X(p.x) - r, Y(p.y) - r, X(p.x) + r, Y(p.y) + r]; }), texte = {};
   if (ecke) boxen.push([L, T, L + 195, T + 30]);
   if (weg.length && !blick) { h += `<text class="achse" x="${W - R}" y="${T + 18}" text-anchor="end" text-decoration="underline" data-tipp="Passen nicht ins Diagramm: ${esc(weg.map(p => name(p.b.fahrzeug)).join(', '))}. Du findest sie unten in der Tabelle, oder zoome hinein und schiebe das Diagramm nach links.">+${weg.length} teurere ›</text>`; boxen.push([W - R - 110, T, W, T + 26]); }
   linie.slice(1).forEach((p, i) => { const q = linie[i], ax = X(q.x), ay = Y(q.y), bx = X(p.x), by = Y(p.y), n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (let j = 1; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; boxen.push([x - 2, y - 2, x + 2, y + 2]); } });
@@ -191,7 +192,7 @@ function zeichne() {
 }
 
 // Reihenfolge der Unschlagbaren. Die Nummer steht in der Liste, im Diagramm und in der Tabelle.
-const reihe = () => S.folge === 'ab' ? [...linie].reverse() : linie, nummer = id => reihe().findIndex(p => p.id === id) + 1;
+const reihe = () => S.folge === 'ab' ? [...linie].reverse() : S.folge === 'mitte' && linie.length ? nachMitte(linie, punktListe().filter(p => p.voll)) : linie, nummer = id => reihe().findIndex(p => p.id === id) + 1;
 function beste() {
   const A = ACHSEN[S.x];
   $('folge').value = S.folge; $('folge').closest('label').hidden = linie.length < 2;

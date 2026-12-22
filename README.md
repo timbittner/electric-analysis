@@ -29,6 +29,8 @@ Danach http://localhost:8000 öffnen. Es gibt keinen Build-Schritt und keine Abh
 | `.github/workflows/pages.yml` | Stellt `site/` auf Knopfdruck auf GitHub Pages |
 | `test/` | Tests, Aufruf mit `npm test` |
 
+Die Reihenfolge "der beste Kompromiss" sortiert die Unschlagbaren nach ihrem Abstand zur Ecke links oben im Diagramm, siehe `nachMitte` in `site/modell.js`.
+
 Eine Aufgabe ändern oder ergänzen: Eintrag in `AUFGABEN` und Gewicht in `STANDARD.aufgaben`. Danach `INDEX_VERSION` erhöhen, denn alte Scores sind dann nicht mehr vergleichbar.
 
 ## Daten aktualisieren

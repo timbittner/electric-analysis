@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { restwert, STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte, nutzungsjahre, restkapazitaet } from '../site/modell.js';
+import { restwert, STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, nachMitte, pruefe, fixkostenProKm, kaufpreis, punkte, nutzungsjahre, restkapazitaet } from '../site/modell.js';
 const alle = JSON.parse(readFileSync(new URL('./testfahrzeuge.json', import.meta.url)));
 const echt = JSON.parse(readFileSync(new URL('../site/fahrzeuge.json', import.meta.url)));
 const v = alle.find(x => x.id === 'test-kompakt-58'), konf = f => { const k = structuredClone(STANDARD); f(k); return k; };
@@ -63,6 +63,14 @@ test('Prüfung: Testdaten gültig, echte Daten brauchen Quellen', () => {
   const quellen = [{ url: 'https://example.com', art: 'hersteller', abgerufen: '2026-12-22', felder: [...felder, 'version'] }], gut = { ...v, testdaten: false, quellen, version: { name: 'Facelift', seit: '2026-03' } };
   assert.deepEqual(pruefe(gut), []); assert.deepEqual(pruefe({ ...gut, version: { name: 'Facelift', seit: '2026' } }), []);
   for (const version of [undefined, { name: 'Facelift' }, { name: 'Facelift', seit: '2026-13' }, { seit: '2026' }]) assert.ok(pruefe({ ...gut, version }).some(x => x.includes('version')));
+});
+test('Bester Kompromiss: der Knick gewinnt, Ausreißer und Maßeinheit ändern nichts', () => {
+  const p = [[10, 10], [12, 50], [14, 80], [25, 88], [40, 95], [30, 40], [35, 60], [20, 20]].map(([x, y], id) => ({ id, x, y })), ids = l => nachMitte(pareto(l), l).map(q => q.id);
+  assert.equal(ids(p)[0], 2); assert.deepEqual(new Set(ids(p)), new Set([0, 1, 2, 3, 4]));
+  assert.deepEqual(ids(p.map(q => ({ ...q, x: q.x * 1000 }))), ids(p));
+  const viele = [0, 1, 2, 3, 4].flatMap(n => p.map(q => ({ id: q.id + n * 10, x: q.x + n * 0.1, y: q.y - n * 0.1 })));
+  assert.deepEqual(ids([...viele, { id: 99, x: 400, y: 5 }]), ids(viele));
+  assert.deepEqual(ids([p[0]]), [0]); assert.equal(ids([p[0], p[4]]).length, 2);
 });
 test('Echte Daten: gültig, mit Quelle und aktuell aus data/ gebaut', async () => {
   for (const x of echt) assert.deepEqual(pruefe(x), [], x.id);
