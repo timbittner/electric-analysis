@@ -1,4 +1,4 @@
-import { STANDARD, AUFGABEN, KATEGORIEN, FELDER, bewerte, bonusVon, kaufpreis, pareto, pruefe } from './modell.js';
+import { STANDARD, AUFGABEN, KATEGORIEN, FELDER, bewerte, bonusVon, haendlerVon, kaufpreis, pareto, pruefe } from './modell.js';
 
 const $ = id => document.getElementById(id), kopie = x => JSON.parse(JSON.stringify(x));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,17 +28,17 @@ const FRAGEN = [
     ['wallbox', 'Zuhause', `90 % zuhause für 32 ct/kWh, 10 % öffentlich für 52 ct. ${LADETEXT}`], ['pv', 'Mit Solar', `90 % zuhause, durch eigenen Solarstrom im Schnitt 16 ct/kWh. ${LADETEXT}`],
     ['laterne', 'Öffentlich', `Keine eigene Lademöglichkeit, alles an öffentlichen Säulen für 52 ct/kWh. ${LADETEXT}`], ['schnell', 'Nur Schnelllader', 'Jede Ladung am Schnelllader für 59 ct/kWh.']] },
   { id: 'modus', titel: 'Wie lange behältst du es?', tipp: 'Bestimmt, wie viel vom Kaufpreis auf jeden Kilometer entfällt.', wahl: [
-    ['kaputt', 'Bis es kaputt ist', '15 Jahre mit 15.000 km im Jahr. Der ganze Kaufpreis verteilt sich auf 225.000 km, ein Restwert zählt nicht.'], ['verkauf', '5 Jahre, dann verkaufen', 'Nur der Wertverlust zählt. Angenommen sind 45 % Restwert vom Preis nach Herstellerbonus, für alle Autos gleich.']] },
+    ['kaputt', 'Bis es kaputt ist', '15 Jahre mit 15.000 km im Jahr. Der ganze Kaufpreis verteilt sich auf 225.000 km, ein Restwert zählt nicht.'], ['verkauf', '5 Jahre, dann verkaufen', 'Nur der Wertverlust zählt. Angenommen sind 45 % Restwert vom Preis nach Rabatt, für alle Autos gleich.']] },
 ];
 const FOERDERTIPP = 'Zuschuss vom Staat für private Käufer mit höchstens 80.000 € zu versteuerndem Haushaltseinkommen, mit zwei Kindern 90.000 €. Es gibt 3.000 € für jeden, 500 € je Kind (höchstens 1.000 €), dazu 1.000 € bis 60.000 € Einkommen oder 2.000 € bis 45.000 €.';
-const POSTEN = { kauf: ['Kaufpreis', 'Kaufpreis nach Bonus und Förderung, verteilt auf alle Kilometer. Beim Verkauf zählt nur der Wertverlust.'], strom: ['Strom', 'Strom für die Aufgaben, mit Ladeverlusten.'], versicherung: ['Versicherung', 'Für alle Autos gleich hoch angesetzt, Typklassen fehlen noch.'], wartung: ['Wartung', 'Wartung, Reifen und Reparatur, für alle Autos gleich hoch angesetzt.'] };
-const GELD = [['jahre', 'Haltedauer in Jahren', 1, 30, 1, 'So lange fährst du das Auto.'], ['kmJahr', 'Kilometer pro Jahr', 1000, 100000, 1000, 'Mehr Kilometer verteilen den Kaufpreis auf mehr Strecke, jeder Kilometer wird billiger.'], ['restwert', 'Restwert in %', 0, 90, 1, 'So viel vom Preis nach Herstellerbonus bekommst du beim Verkauf zurück.'],
+const POSTEN = { kauf: ['Kaufpreis', 'Kaufpreis nach Rabatt und Förderung, verteilt auf alle Kilometer. Beim Verkauf zählt nur der Wertverlust.'], strom: ['Strom', 'Strom für die Aufgaben, mit Ladeverlusten.'], versicherung: ['Versicherung', 'Für alle Autos gleich hoch angesetzt, Typklassen fehlen noch.'], wartung: ['Wartung', 'Wartung, Reifen und Reparatur, für alle Autos gleich hoch angesetzt.'] };
+const GELD = [['jahre', 'Haltedauer in Jahren', 1, 30, 1, 'So lange fährst du das Auto.'], ['kmJahr', 'Kilometer pro Jahr', 1000, 100000, 1000, 'Mehr Kilometer verteilen den Kaufpreis auf mehr Strecke, jeder Kilometer wird billiger.'], ['restwert', 'Restwert in %', 0, 90, 1, 'So viel vom Preis nach Rabatt bekommst du beim Verkauf zurück.'],
   ['versicherung', 'Versicherung, € pro Jahr', 0, 5000, 50, 'Haftpflicht und Kasko zusammen.'], ['wartung', 'Wartung, € pro Jahr', 0, 5000, 50, 'Inspektion, Reifen und Reparaturen im Jahresschnitt.']];
 const STROM = [['heimpreis', 'Zuhause, € je kWh', 0, 2, 0.01, 'Dein Haushaltsstrom oder Autostromtarif.'], ['heimanteil', 'Anteil zuhause in %', 0, 100, 5, 'So viel vom Alltagsstrom lädst du zuhause, den Rest an normalen öffentlichen Säulen.'], ['acPreis', 'Öffentlich, € je kWh', 0, 2, 0.01, 'Preis an normalen Säulen mit bis zu 22 kW.'], ['dcPreis', 'Schnelllader, € je kWh', 0, 2, 0.01, 'Preis an der Autobahn. Gilt für alles, was du auf langen Strecken nachlädst.']];
 
 const ACHSEN = {
   kosten: { titel: 'Kosten pro 100 km', wert: b => b.kosten100, text: x => euro(x), tick: x => z(x) + ' €', bei: 'bei gleichen Kosten' },
-  preis: { titel: 'Kaufpreis nach Bonus und Förderung', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), text: x => z(x) + ' €', tick: x => z(x / 1000) + ' Tsd. €', bei: 'bei gleichem Preis' },
+  preis: { titel: 'Kaufpreis nach Rabatt und Förderung', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), text: x => z(x) + ' €', tick: x => z(x / 1000) + ' Tsd. €', bei: 'bei gleichem Preis' },
 };
 const aufgabe = (b, id) => b.aufgaben.find(a => a.id === id);
 // Was nach oben zeigt. dir = -1 heißt: weniger ist besser, die Skala steht dann kopf. tempo nennt die Aufgabe, deren Tempo gilt.
@@ -52,7 +52,7 @@ const STANDTIPP = 'Welcher Bauzustand gemeint ist. "Seit" nennt den Monat, ab de
 const SPALTEN = [
   { id: 'score', name: 'Score', wert: b => b.score, ab: true, tipp: '0 bis 100 Punkte. Gewichteter Mittelwert der neun Aufgaben.' },
   { id: 'kosten', name: '€ pro 100 km', wert: b => b.kosten100, tipp: 'Kaufpreis, Strom, Versicherung und Wartung zusammen, gemittelt über die Aufgaben.' },
-  { id: 'preis', name: 'Kaufpreis', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), tipp: 'Listenpreis abzüglich Herstellerbonus und Förderung, je nach Einstellung oben.' },
+  { id: 'preis', name: 'Kaufpreis', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), tipp: 'Listenpreis abzüglich Rabatt und Förderung, je nach Einstellung oben.' },
   ...KATEGORIEN.map((name, i) => ({ id: 'k' + i, name, wert: b => b.kategorien[i], ab: true, tipp: `0 bis 100 Punkte aus: ${AUFGABEN.filter(a => a.kat === i).map(a => a.name).join(', ')}.` })),
 ];
 const KURZ = 12;
@@ -65,6 +65,8 @@ function uebernimm(d) {
   if (!d?.k) return;
   const n = anfang(), k = d.k;
   n.k = { ...n.k, ...k, tempo: { ...n.k.tempo, ...k.tempo }, aufgaben: { ...n.k.aufgaben, ...k.aufgaben }, kosten: { ...n.k.kosten, ...k.kosten } };
+  if (!['markt', 'bonus', 'liste'].includes(k.kosten?.rabatt)) n.k.kosten.rabatt = k.kosten?.bonus === false ? 'liste' : 'markt';
+  delete n.k.kosten.bonus;
   S = { ...n, profil: d.profil ?? 'eigen', laden: d.laden ?? 'eigen', x: ACHSEN[d.x] ? d.x : 'kosten', y: MASSE[d.y] ? d.y : d.x === 'zeit' ? 'zeit' : 'score', wahl: d.wahl ?? null, ohne: Array.isArray(d.ohne) ? d.ohne : [] };
 }
 const merke = () => { try { localStorage.setItem('ea-einstellungen', JSON.stringify(S)); } catch {} };
@@ -72,7 +74,7 @@ const merke = () => { try { localStorage.setItem('ea-einstellungen', JSON.string
 function baue() {
   const foerderung = [0, 3000, 3500, 4000, 4500, 5000, 5500, 6000];
   $('fragen').innerHTML = FRAGEN.map(f => `<fieldset><legend>${f.titel} <em id="${f.id}-eigen" hidden>angepasst</em>${hilfe(f.tipp)}</legend><div class="wahl">${f.wahl.map(([w, n, t]) => `<label data-tipp="${esc(t)}"><input type="radio" name="${f.id}" id="${f.id}-${w}" value="${w}" aria-description="${esc(t)}"><span>${n}</span></label>`).join('')}</div></fieldset>`).join('')
-    + `<fieldset><legend>Was geht vom Preis ab? ${hilfe('Zieht Nachlässe vom Listenpreis ab. Händlerrabatte sind nicht enthalten.')}</legend><div class="preis"><label id="bonus-l"><input type="checkbox" id="bonus">Herstellerbonus</label><label data-tipp="${esc(FOERDERTIPP)}">Staatliche Förderung <select id="foerderung" aria-description="${esc(FOERDERTIPP)}">${foerderung.map(x => `<option value="${x}">${x ? z(x) + ' €' : 'keine'}</option>`).join('')}</select></label></div></fieldset>`;
+    + `<fieldset><legend>Was geht vom Preis ab? ${hilfe('Zieht Rabatte und Förderung vom Listenpreis ab. Überführung kommt immer dazu.')}</legend><div class="preis"><label id="rabatt-l">Rabatt <select id="rabatt"><option value="markt">wie üblich</option><option value="bonus">nur Hersteller</option><option value="liste">keiner</option></select></label><label data-tipp="${esc(FOERDERTIPP)}">Staatliche Förderung <select id="foerderung" aria-description="${esc(FOERDERTIPP)}">${foerderung.map(x => `<option value="${x}">${x ? z(x) + ' €' : 'keine'}</option>`).join('')}</select></label></div></fieldset>`;
   $('tempo').innerHTML = AUFGABEN.filter(a => a.tempo).map(a => `<div class="tempo" role="radiogroup" aria-label="Tempo ${a.name}"><span>${a.name}</span><span class="schilder">${[110, 130, 150, 160].map(t => `<label data-tipp="${a.name} mit ${t} km/h auf freier Strecke."><input type="radio" id="t-${a.id}-${t}" name="t-${a.id}" value="${t}" aria-label="${t} km/h"><span>${t}</span></label>`).join('')}</span></div>`).join('');
   $('diagrammtempo').innerHTML = `<span class="schilder">${[110, 130, 150, 160].map(t => `<label data-tipp="Wunschtempo ${t} km/h. Gilt auch für diese Aufgabe im Score."><input type="radio" id="d-${t}" name="d-tempo" value="${t}" aria-label="${t} km/h"><span>${t}</span></label>`).join('')}</span>`;
   $('aufgaben').innerHTML = KATEGORIEN.map((kat, i) => `<div class="kat">${kat} <span id="kat-${i}"></span></div>` + AUFGABEN.filter(a => a.kat === i).map(a => `<div class="zeile" id="z-${a.id}" data-tipp="${esc(a.regel)}"><input type="checkbox" id="an-${a.id}" aria-description="${esc(a.regel)}"><span><label for="an-${a.id}">${a.name}</label>${hilfe(a.regel)}</span><input type="range" id="g-${a.id}" min="0" max="40" step="5" aria-label="Gewicht ${a.name}"><output id="o-${a.id}"></output></div>`).join('')).join('');
@@ -86,7 +88,7 @@ function zeigeEinstellungen() {
   const k = S.k, summe = AUFGABEN.reduce((s, a) => s + (k.aus.includes(a.id) ? 0 : k.aufgaben[a.id]), 0) || 1;
   const ist = { profil: S.profil, laden: S.laden, modus: k.kosten.modus };
   for (const f of FRAGEN) { let treffer = false; for (const [w] of f.wahl) { const an = ist[f.id] === w; $(`${f.id}-${w}`).checked = an; treffer ||= an; } $(f.id + '-eigen').hidden = treffer; }
-  $('bonus').checked = k.kosten.bonus;
+  $('rabatt').value = k.kosten.rabatt;
   const fs = $('foerderung'); if (![...fs.options].some(o => +o.value === k.kosten.foerderung)) fs.add(new Option(z(k.kosten.foerderung) + ' €', k.kosten.foerderung)); fs.value = k.kosten.foerderung;
   for (const a of AUFGABEN) {
     const an = !k.aus.includes(a.id);
@@ -185,12 +187,12 @@ function herkunft(v) {
 
 function detail() {
   const b = erg.find(x => x.fahrzeug.id === S.wahl); if (!b) { $('detail').innerHTML = ''; return; }
-  const v = b.fahrzeug, k = S.k.kosten, A = ACHSEN[S.x], p = punktListe().find(q => q.id === S.wahl), auf = linie.some(q => q.id === S.wahl), bonus = bonusVon(v, k);
+  const v = b.fahrzeug, k = S.k.kosten, A = ACHSEN[S.x], p = punktListe().find(q => q.id === S.wahl), auf = linie.some(q => q.id === S.wahl), bonus = bonusVon(v, k), haendler = haendlerVon(v, k);
   const besser = p && !auf && p.voll ? linie.filter(q => q.x <= p.x && q.y >= p.y).pop() : null;
   const summe = Object.values(b.anteile).reduce((s, x) => s + (x ?? 0), 0) || 1;
-  const preisText = `Listenpreis ${z(v.preis_eur)} €` + (bonus ? `, minus ${z(bonus)} € Bonus von ${v.marke}, gültig bis ${datum(v.bonus_bis)}` : v.bonus_eur && k.bonus ? `. Der Bonus von ${v.marke} ist am ${datum(v.bonus_bis)} ausgelaufen` : '') + (k.foerderung ? `, minus ${z(k.foerderung)} € Förderung` : '') + '. Ohne Überführung.';
+  const preisText = `Listenpreis ${z(v.preis_eur)} €` + (bonus ? `, minus ${z(bonus)} € Bonus von ${v.marke}, gültig bis ${datum(v.bonus_bis)}` : '') + (haendler ? `, minus etwa ${z(haendler)} € üblicher ${v.marke === 'Mercedes' ? 'Nachlass von Mercedes' : 'Händlerrabatt'}` : '') + (k.foerderung ? `, minus ${z(k.foerderung)} € Förderung` : '') + '. Ohne Überführung.' + (v.bonus_eur && !bonus && k.rabatt !== 'liste' ? ` Der Bonus von ${v.marke} ist am ${datum(v.bonus_bis)} ausgelaufen.` : '') + (k.rabatt === 'markt' && v.haendler_eur === 0 ? ` ${v.marke} gibt hier üblicherweise keinen weiteren Rabatt.` : '');
   $('detail').innerHTML = `<div class="innen"><div class="kopf"><div><h2>${esc(name(v))}</h2>${v.version ? `<p style="margin-top:6px"><b data-tipp="${esc(STANDTIPP)}" class="stand">${esc(stand(v))}</b> ${esc(v.version.hinweis ?? '')}</p>` : ''}<p style="margin-top:6px">${p && !p.voll ? 'Hier fehlen Daten. Der Score beruht nur auf den übrigen Aufgaben.' : auf ? 'Unschlagbar bei dieser Einstellung.' : besser ? `Besser ist <b>${esc(name(besser.b.fahrzeug))}</b>: ${S.y === 'score' ? 'Score ' : ''}${wertText(besser)} bei ${A.text(besser.x)}.` : ''}</p></div>
-  <div class="zahlen"><div data-tipp="Gewichteter Mittelwert der neun Aufgaben, 0 bis 100 Punkte."><b>${z(b.score)}</b><span>Score</span></div><div data-tipp="Kaufpreis, Strom, Versicherung und Wartung zusammen. Aufteilung siehe unten."><b>${b.kosten100 === null ? '–' : euro(b.kosten100)}</b><span>pro 100 km</span></div><div data-tipp="${esc(preisText)}"><b>${z(kaufpreis(v, k))} €</b><span>${bonus || k.foerderung ? `statt ${z(v.preis_eur)} €` : 'Kaufpreis'}</span></div></div></div>
+  <div class="zahlen"><div data-tipp="Gewichteter Mittelwert der neun Aufgaben, 0 bis 100 Punkte."><b>${z(b.score)}</b><span>Score</span></div><div data-tipp="Kaufpreis, Strom, Versicherung und Wartung zusammen. Aufteilung siehe unten."><b>${b.kosten100 === null ? '–' : euro(b.kosten100)}</b><span>pro 100 km</span></div><div data-tipp="${esc(preisText)}"><b>${z(kaufpreis(v, k))} €</b><span>${bonus || haendler || k.foerderung ? `statt ${z(v.preis_eur)} €` : 'Kaufpreis'}</span></div></div></div>
   <div class="kats">${KATEGORIEN.map((kat, i) => `<div><h3><span>${kat}</span><span>${z(b.kategorien[i])}</span></h3>${b.aufgaben.filter(a => a.kat === i).map(a => { const t = AUFGABEN.find(x => x.id === a.id).regel + (a.kwh100 ? ` Verbrauch hier ${z(a.kwh100, 1)} kWh/100 km.` : '') + (a.aktiv ? '' : ' Zählt zurzeit nicht mit.');
     return `<div class="balken ${a.aktiv ? '' : 'aus'}" data-tipp="${esc(t)}"><div><span>${a.name}${hilfe(t)}</span><b>${z(a.punkte)}</b></div><i style="--w:${a.punkte ?? 0}%"></i><small>${esc(a.info)}</small></div>`; }).join('')}</div>`).join('')}</div>
   ${b.kosten100 === null ? '' : `<div class="geld"><h3>${euro(b.kosten100)} pro 100 km setzen sich zusammen aus</h3><div class="stapel">${Object.values(b.anteile).map((x, i) => x ? `<i class="f${i}" style="width:${x / summe * 100}%"></i>` : '').join('')}</div><div class="posten">${Object.entries(b.anteile).map(([id, x], i) => x ? `<span class="f${i}" data-tipp="${esc(POSTEN[id][1])}">${id === 'kauf' && k.modus === 'verkauf' ? 'Wertverlust' : POSTEN[id][0]} <b>${euro(x)}</b></span>` : '').join('')}</div></div>`}${herkunft(v)}</div>`;
@@ -198,11 +200,11 @@ function detail() {
 
 // Marken ein- und ausblenden. Die Linie gilt dann nur für die sichtbaren Fahrzeuge.
 function zeigeMarken() {
-  const alle = [...new Set(autos.map(v => v.marke))].sort(), mit = [...new Set(autos.filter(v => bonusVon(v, { bonus: true, heute: heute() })).map(v => v.marke))].sort(), bis = autos.find(v => v.bonus_eur)?.bonus_bis;
+  const alle = [...new Set(autos.map(v => v.marke))].sort(), mit = [...new Set(autos.filter(v => bonusVon(v, { rabatt: 'bonus', heute: heute() })).map(v => v.marke))].sort(), bis = autos.find(v => v.bonus_eur)?.bonus_bis;
   $('marken').hidden = alle.length < 2;
   $('marken').innerHTML = alle.map(m => `<label data-tipp="${esc(m)} ein- oder ausblenden. Ausgeblendete Marken zählen beim Vergleich nicht mit."><input type="checkbox" value="${esc(m)}" ${S.ohne.includes(m) ? '' : 'checked'}><span>${esc(m)}</span></label>`).join('');
-  const t = mit.length ? `Nachlass, den der Hersteller allen gibt. Zurzeit bei ${mit.join(' und ')}, bis ${datum(bis)}. Für die anderen Marken ist kein allgemeiner Bonus bekannt, dort bekommst du oft nur beim Händler Rabatt.` : `Zurzeit läuft kein bekannter Herstellerbonus${bis ? `, die letzten endeten am ${datum(bis)}` : ''}.`;
-  $('bonus-l').dataset.tipp = t; $('bonus').setAttribute('aria-description', t); $('bonus').disabled = !mit.length;
+  const t = `Zieht ab, was beim Kauf ohne Finanzierung üblich ist: den Bonus des Herstellers${mit.length ? ` (${mit.join(' und ')}, bis ${datum(bis)})` : ''} und dazu den mittleren Händlerrabatt. Der Händlerrabatt ist ein Schätzwert je Modell. Verhandeln kann mehr oder weniger bringen.`;
+  $('rabatt-l').dataset.tipp = t; $('rabatt').setAttribute('aria-description', t);
 }
 
 function neu(voll = true) { zeigeEinstellungen(); if (voll) rechne(); }
@@ -235,7 +237,7 @@ function ereignisse() {
     if (feld === 'profil') { k.aufgaben = { ...PROFILE[w] }; k.aus = []; S.profil = w; }
     else if (feld === 'laden') { S.laden = w; Object.assign(k.kosten, LADEN[w]); }
     else if (feld === 'modus') { k.kosten.modus = w; k.kosten.jahre = w === 'kaputt' ? 15 : 5; }
-    else if (id === 'bonus') k.kosten.bonus = e.target.checked;
+    else if (id === 'rabatt') k.kosten.rabatt = w;
     else if (id === 'foerderung') k.kosten.foerderung = +w;
     else if (id.startsWith('t-')) { const [, a, t] = id.split('-'); k.tempo[a] = +t; }
     else if (id === 'frei') k.freieFahrt = +w;

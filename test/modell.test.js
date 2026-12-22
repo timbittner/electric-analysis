@@ -77,7 +77,7 @@ test('Euro NCAP: beide Verfahren werden gelesen, falsche Form wird gemeldet', ()
 });
 test('Herstellerbonus: abschaltbar, läuft ab und zählt getrennt von der Förderung', () => {
   const w = { ...v, bonus_eur: 5000, bonus_bis: '2026-12-31' }, k = STANDARD.kosten;
-  assert.equal(kaufpreis(w, k), v.preis_eur - 5000); assert.equal(kaufpreis(w, { ...k, bonus: false }), v.preis_eur);
+  assert.equal(kaufpreis(w, k), v.preis_eur - 5000); assert.equal(kaufpreis(w, { ...k, rabatt: 'liste' }), v.preis_eur);
   assert.equal(kaufpreis(w, { ...k, heute: '2026-12-31' }), v.preis_eur - 5000); assert.equal(kaufpreis(w, { ...k, heute: '2027-01-01' }), v.preis_eur);
   assert.equal(kaufpreis(w, { ...k, foerderung: 6000 }), v.preis_eur - 11000);
   assert.ok(pruefe({ ...w, bonus_bis: undefined }).length); assert.ok(bewerte(w).kosten100 < bewerte(v).kosten100);
@@ -89,4 +89,14 @@ test('Restwert richtet sich nach dem Preis mit Bonus, sonst würde ein hoher Nac
 test('Reichweite am Stück: Zahl für das Diagramm, leer wenn das Auto das Tempo nicht schafft', () => {
   const weit = x => bewerte(x).aufgaben.find(a => a.id === 'vollgas').reichweite;
   assert.ok(weit({ ...v, vmax_kmh: 200 }) > 100); assert.equal(weit({ ...v, vmax_kmh: 150 }), null);
+});
+test('Üblicher Rabatt: kommt zum Bonus dazu, bleibt nach dessen Ende und ist einzeln abschaltbar', () => {
+  const w = { ...v, bonus_eur: 3000, bonus_bis: '2026-12-31', haendler_eur: 2000 }, k = STANDARD.kosten, p = v.preis_eur;
+  assert.equal(kaufpreis(w, k), p - 5000); assert.equal(kaufpreis(w, { ...k, rabatt: 'bonus' }), p - 3000); assert.equal(kaufpreis(w, { ...k, rabatt: 'liste' }), p);
+  assert.equal(kaufpreis(w, { ...k, heute: '2027-01-01' }), p - 2000); assert.ok(pruefe({ ...w, haendler_eur: p }).length);
+});
+test('Echte Rabatte: jede Variante hat einen Wert, Summe mit Bonus höchstens ein Drittel', () => {
+  for (const x of echt) { const a = ((x.bonus_eur ?? 0) + x.haendler_eur) / x.preis_eur; assert.ok(Number.isInteger(x.haendler_eur) && a >= 0 && a < 1 / 3, `${x.id} ${a}`); }
+  for (const x of echt) for (const q of x.quellen) assert.equal(new Set(q.felder).size, q.felder.length, `${x.id}: Feld doppelt`);
+  assert.ok(echt.filter(x => x.marke === 'Tesla').every(x => x.haendler_eur === 0));
 });

@@ -1,7 +1,7 @@
 // Rechenmodell für Electric Analysis. Reine Funktionen, keine Abhängigkeit zur Seite.
 // Alle Annahmen stehen in STANDARD (vom Nutzer einstellbar) oder PHYSIK (fest).
 
-export const INDEX_VERSION = '0.3';
+export const INDEX_VERSION = '0.4';
 
 export const PHYSIK = {
   luftdichte: 1.2, luftdichteWinter: 1.29,  // kg/m³ bei ca. 20 °C und 0 °C
@@ -24,7 +24,7 @@ export const STANDARD = {
     modus: 'kaputt',            // 'kaputt' = Kaufpreis komplett abgefahren, 'verkauf' = Restwert abziehen
     jahre: 15, kmJahr: 15000, restwert: 45,
     foerderung: 0,              // staatlich, je nach Haushalt 3.000 bis 6.000 €
-    bonus: true,                // Nachlass des Herstellers abziehen, solange die Aktion läuft
+    rabatt: 'markt',            // 'markt' = Herstellerbonus und üblicher Händlerrabatt, 'bonus' = nur Hersteller, 'liste' = keiner
     versicherung: 700, wartung: 600,
     heimpreis: 0.32, heimanteil: 90, acPreis: 0.52, dcPreis: 0.59,
     aus: [],                    // 'kauf' | 'strom' | 'versicherung' | 'wartung'
@@ -122,13 +122,15 @@ export const AUFGABEN = [
 ];
 
 /** Läuft die Aktion am Stichtag noch? k.heute (JJJJ-MM-TT) setzt die Seite, ohne Stichtag gilt sie. */
-export const bonusVon = (v, k) => k.bonus && v.bonus_eur && !(k.heute && v.bonus_bis && k.heute > v.bonus_bis) ? v.bonus_eur : 0;
-export const kaufpreis = (v, k) => Math.max(0, v.preis_eur - bonusVon(v, k) - k.foerderung);
+export const bonusVon = (v, k) => k.rabatt !== 'liste' && v.bonus_eur && !(k.heute && v.bonus_bis && k.heute > v.bonus_bis) ? v.bonus_eur : 0;
+export const haendlerVon = (v, k) => k.rabatt === 'markt' ? v.haendler_eur ?? 0 : 0;
+export const rabattVon = (v, k) => bonusVon(v, k) + haendlerVon(v, k);
+export const kaufpreis = (v, k) => Math.max(0, v.preis_eur - rabattVon(v, k) - k.foerderung);
 
 export function fixkostenProKm(v, k) {
   const an = x => !k.aus.includes(x), kmGesamt = k.jahre * k.kmJahr;
   const netto = kaufpreis(v, k);
-  const rest = k.modus === 'verkauf' ? Math.min(netto, (v.preis_eur - bonusVon(v, k)) * k.restwert / 100) : 0;
+  const rest = k.modus === 'verkauf' ? Math.min(netto, (v.preis_eur - rabattVon(v, k)) * k.restwert / 100) : 0;
   return {
     kauf: an('kauf') ? (netto - rest) / kmGesamt : 0,
     versicherung: an('versicherung') ? k.versicherung / k.kmJahr : 0,
@@ -175,7 +177,7 @@ export const FELDER = {
   preis_eur: ['Listenpreis brutto ohne Boni', 8000, 300000], batterie_netto_kwh: ['Batterie netto', 15, 150], wltp_km: ['WLTP-Reichweite kombiniert', 100, 1000],
   vmax_kmh: ['Höchstgeschwindigkeit', 90, 350], beschleunigung_0_100_s: ['0 bis 100 km/h', 1.5, 25], cw: ['Luftwiderstandsbeiwert', 0.17, 0.45], stirnflaeche_m2: ['Stirnfläche', 1.8, 3.6],
   dc_10_80_min: ['Schnellladen 10 bis 80 %', 8, 90], sitze: ['Sitzplätze', 2, 9], kofferraum_l: ['Kofferraum', 50, 2500],
-  isofix: ['Isofix-Plätze', 0, 6, 'optional'], anhaengelast_kg: ['Anhängelast gebremst', 0, 3500, 'optional'], laenge_mm: ['Länge', 2500, 6000, 'optional'], wendekreis_m: ['Wendekreis', 7, 15, 'optional'], bonus_eur: ['Nachlass des Herstellers', 0, 30000, 'optional'],
+  isofix: ['Isofix-Plätze', 0, 6, 'optional'], anhaengelast_kg: ['Anhängelast gebremst', 0, 3500, 'optional'], laenge_mm: ['Länge', 2500, 6000, 'optional'], wendekreis_m: ['Wendekreis', 7, 15, 'optional'], bonus_eur: ['Nachlass des Herstellers', 0, 30000, 'optional'], haendler_eur: ['Üblicher Händlerrabatt', 0, 60000, 'optional'],
 };
 
 /** Gibt eine Liste von Fehlern zurück. Leer heißt verwendbar. */
@@ -196,7 +198,7 @@ export function pruefe(v) {
   }
   if (v.batterie_netto_kwh && v.wltp_km) { const w = v.batterie_netto_kwh / v.wltp_km * 100; if (w < 9 || w > 32) f.push(`Batterie und WLTP-Reichweite passen nicht zusammen (${w.toFixed(1)} kWh/100 km)`); }
   if (v.bonus_eur && !/^\d{4}-\d{2}-\d{2}$/.test(v.bonus_bis ?? '')) f.push('bonus_bis (Ende der Aktion, JJJJ-MM-TT) fehlt');
-  if (v.bonus_eur >= v.preis_eur) f.push('bonus_eur ist höher als der Preis');
+  if ((v.bonus_eur ?? 0) + (v.haendler_eur ?? 0) >= v.preis_eur) f.push('Rabatte sind höher als der Preis');
   if (!v.testdaten) {
     if (!v.version?.name || !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v.version.seit ?? '')) f.push('version braucht name und seit (JJJJ oder JJJJ-MM)');
     const belegt = new Set();

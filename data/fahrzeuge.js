@@ -21,9 +21,47 @@ export const BONUS = {
   VW: { bis: '2026-12-31', quelle: () => 'vw-bonus' },
 };
 
+// Üblicher Händlerrabatt je Modell: [Ersparnis, Listenpreis von, bis, Quelle, darin enthaltener Herstellerbonus].
+// Ersparnis und Preisspanne nennt der Vermittler im Mittel über alle Ausstattungen. Der Bonus steckt darin und wird abgezogen,
+// der Rest gilt als Prozentsatz vom Listenpreis für jede Variante. Der Bonus ist das Mittel über die Ausstattungen des Modells.
+export const HAENDLER = {
+  'BMW i3': [8489, 59900, 75340, 'cw-i3', 0],
+  'BMW i5 Limousine': [21123, 70900, 100200, 'cw-i5', 0],
+  'BMW i5 Touring': [21959, 72900, 102200, 'cw-i5-touring', 0],
+  'BMW i7': [27853, 121400, 182400, 'cw-i7', 0],
+  'BMW iX1': [9592, 49400, 60600, 'cw-ix1', 0],
+  'BMW iX2': [9622, 51000, 62200, 'cw-ix2', 0],
+  'BMW iX3': [7365, 63400, 74700, 'cw-ix3', 0],
+  'BMW iX': [20598, 83500, 105700, 'cw-ix', 0],
+  'BYD Dolphin Surf': [6410, 23490, 31490, 'cw-dolphin-surf', 5333],
+  'BYD Atto 2': [12214, 38990, 41990, 'cw-atto-2', 10000],
+  'BYD Dolphin': [7949, 33990, 35990, 'cw-dolphin', 6750],
+  'BYD Atto 3 Evo': [12523, 44990, 50990, 'cw-atto3', 10500],
+  'BYD Seal': [12166, 47990, 53990, 'cw-seal', 10667],
+  'BYD Sealion 7': [11779, 49990, 60990, 'cw-sealion-7', 10667],
+  'Hyundai Inster': [2802, 24650, 30850, 'cw-inster', 0],
+  'Hyundai Ioniq 3': [5779, 28950, 42450, 'cw-ioniq-3', 0],
+  'Hyundai Kona Elektro': [7433, 38340, 48940, 'cw-kona-elektro', 0],
+  'Hyundai Ioniq 5': [9834, 45750, 64950, 'cw-ioniq-5', 0],
+  'Hyundai Ioniq 5 N': [11092, 76500, 76500, 'cw-ioniq-5-n', 0],
+  'Hyundai Ioniq 6': [9921, 45750, 65350, 'cw-ioniq-6', 0],
+  'Hyundai Ioniq 6 N': [6885, 76500, 76500, 'cw-ioniq-6-n', 0],
+  'Hyundai Ioniq 9': [14073, 70850, 89950, 'cw-ioniq-9', 0],
+  'VW ID. Polo': [3888, 24995, 36995, 'cw-idpolo', 1333],
+  'VW ID. Cross': [4344, 27995, 39110, 'cw-idcross', 2000],
+  'VW ID.3 Neo': [6169, 33995, 47595, 'cw-id3-neo', 3333],
+  'VW ID. Tiguan': [7397, 42695, 56550, 'cw-id-tiguan', 4333],
+  'VW ID.7': [9490, 54505, 59495, 'cw-id7', 5500],
+  'VW ID.7 Tourer': [9546, 55305, 60295, 'cw-id7-tourer', 5500],
+  // Einzelne Angebote zur günstigsten Variante, kein Mittelwert
+  'BMW i4': [11488, 58200, 58200, 'ma-i4', 0], 'BMW iX5': [9501, 102800, 102800, 'lu-ix5', 0],
+  // Mercedes setzt den Preis selbst fest und zieht Privatkunden 5 % ab. Tesla gibt laut CAR-Studie für November 2026 nichts.
+  'Mercedes *': [5, 100, 100, 'je-rabatt', 0], 'Tesla *': [0, 100, 100, 'car-tesla', 0],
+};
+
 export const ABGERUFEN = '2026-12-22';
 
-const N = 'https://newsroom.bmwgroup.com/global/de/', B = 'https://www.bmw.de/de/neufahrzeuge/', H = 'https://www.hyundai.com/de/de/preislisten/', HN = 'https://www.hyundai.news/de/';
+const CW = 'https://www.carwow.de/', N = 'https://newsroom.bmwgroup.com/global/de/', B = 'https://www.bmw.de/de/neufahrzeuge/', H = 'https://www.hyundai.com/de/de/preislisten/', HN = 'https://www.hyundai.news/de/';
 const V = m => [`https://www.volkswagen.de/de/modelle/${m}.html/__ui/technische-daten.app`, 'hersteller'], Y = 'https://www.byd.com/material/', YE = Y + '__EU/byd-site/de/preview/', YP = Y + 'byd-site/de/preview/';
 const K = 'https://www.byd.com/de/konfiguration/', AD = 'https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/', W = 'https://de.wikipedia.org/wiki/', h = u => [u, 'hersteller'], s = u => [u, 'sekundaer'];
 
@@ -78,6 +116,10 @@ export const QUELLEN = {
   'el-my': s('https://www.electrive.net/2025/10/10/ab-39-990-euro-model-y-standard-von-tesla-startet-in-deutschland/'), 'el-myp': s('https://www.electrive.net/2025/08/29/tesla-bringt-neues-model-y-performance-an-den-start/'),
   'vwn-polo37': h('https://www.volkswagen-newsroom.com/de/pressemitteilungen/erschwinglicher-einstieg-in-die-elektromobilitaet-der-neue-id-polo-ist-ab-sofort-mit-37-kwh-batterie-erhaeltlich-20526'), 'wp-polo': s(W + 'VW_ID._Polo'),
   'vwn-cross': h('https://www.volkswagen-newsroom.com/de/id-cross-20532'), 'vwn-cross37': h('https://www.volkswagen-newsroom.com/de/pressemitteilungen/bezahlbar-und-vielseitig-id-cross-ist-ab-sofort-mit-37-kwh-batterie-bestellbar-20754'), 'vwn-id3': h('https://www.volkswagen-newsroom.com/de/id3-neo-20203'),
+  // Übliche Rabatte beim Kauf ohne Finanzierung
+  'cw-i3': s(CW + 'bmw/i3'), 'cw-i5': s(CW + 'bmw/i5'), 'cw-i5-touring': s(CW + 'bmw/i5-touring'), 'cw-i7': s(CW + 'bmw/i7'), 'cw-ix1': s(CW + 'bmw/ix1'), 'cw-ix2': s(CW + 'bmw/ix2'), 'cw-ix3': s(CW + 'bmw/ix3'), 'cw-ix': s(CW + 'bmw/ix'), 'cw-dolphin-surf': s(CW + 'byd/dolphin-surf'), 'cw-atto-2': s(CW + 'byd/atto-2'), 'cw-dolphin': s(CW + 'byd/dolphin'), 'cw-atto3': s(CW + 'byd/atto3'), 'cw-seal': s(CW + 'byd/seal'), 'cw-sealion-7': s(CW + 'byd/sealion-7'), 'cw-inster': s(CW + 'hyundai/inster'), 'cw-ioniq-3': s(CW + 'hyundai/ioniq-3'), 'cw-kona-elektro': s(CW + 'hyundai/kona-elektro'), 'cw-ioniq-5': s(CW + 'hyundai/ioniq-5'), 'cw-ioniq-5-n': s(CW + 'hyundai/ioniq-5-n'), 'cw-ioniq-6': s(CW + 'hyundai/ioniq-6'), 'cw-ioniq-6-n': s(CW + 'hyundai/ioniq-6-n'), 'cw-ioniq-9': s(CW + 'hyundai/ioniq-9'), 'cw-idpolo': s(CW + 'volkswagen/idpolo'), 'cw-idcross': s(CW + 'volkswagen/idcross'), 'cw-id3-neo': s(CW + 'volkswagen/id3-neo'), 'cw-id-tiguan': s(CW + 'volkswagen/id-tiguan'), 'cw-id7': s(CW + 'volkswagen/id7'), 'cw-id7-tourer': s(CW + 'volkswagen/id7-tourer'),
+  'ma-i4': s('https://konfigurator.meinauto.de/bmw/neuwagen/i4/angebote/i4/konfigurator/'), 'lu-ix5': s('https://www.ludego.com/bmw/bmw-ix5/'),
+  'je-rabatt': s('https://jesmb.de/34781/'), 'car-tesla': s('https://teslant.com/en/news/germany-ev-discounts-november-2026-16-percent-tesla-list-price-car-study-2026-12'),
 };
 
 const EN = 'https://www.euroncap.com/assessments/';

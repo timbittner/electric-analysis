@@ -2,7 +2,7 @@
 
 Vergleicht Elektroautos für den deutschen Markt nach dem Prinzip von Artificial Analysis: ein Score aus normierten Fahraufgaben gegen die Kosten derselben Aufgaben, mit Pareto-Linie.
 
-Stand v0.3 vom 22.12.2026: 89 Neuwagen-Varianten von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
+Stand v0.4 vom 22.12.2026: 89 Neuwagen-Varianten von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
 
 ## Starten
 
@@ -34,6 +34,7 @@ Eine Zeile ist eine Kombination aus Modell, Batterie und Antrieb, jeweils in der
 
 - `preis_eur` ist der deutsche Listenpreis inklusive MwSt., ohne Überführung, Boni und Förderung.
 - `bonus` am Modell ist der allgemeine Nachlass des Herstellers je Variante, ohne staatliche Förderung. Ende und Quelle stehen in `BONUS`. Nach dem Enddatum rechnet die Seite wieder mit dem Listenpreis.
+- `HAENDLER` nennt den üblichen Händlerrabatt je Modell. Der Herstellerbonus steckt in der Ersparnis der Quelle und wird dort herausgerechnet, sonst ginge er doppelt ab. Daraus entsteht `haendler_eur`.
 - `version` nennt Name und Startmonat des Bauzustands, für den die Werte gelten, zum Beispiel Highland beim Model 3. `versionJe` weicht je Variante ab. Ändert ein Hersteller Batterie oder Reichweite, ändert sich auch `seit`.
 - `batterie_netto_kwh` ist die nutzbare Kapazität. Nennt der Hersteller nur eine Nennkapazität, kommt das Feld in `schaetz`.
 - `wltp_km` ist der höchste Wert der Variante.
@@ -44,7 +45,9 @@ Seiten, die automatisches Sammeln ausschließen (autobild.de, ev-database.org, t
 
 ## Bekannte Schwächen der Daten
 
-- Herstellerboni gibt es nur für VW (offizielle Tabelle) und BYD (Konfigurator). Für BMW, Hyundai, Mercedes und Tesla war am 22.12.2026 kein allgemeiner Kaufbonus zu finden. Händlerrabatte fehlen, das bevorzugt VW und BYD.
+- Herstellerboni gibt es nur für VW (offizielle Tabelle) und BYD (Konfigurator).
+- Übliche Händlerrabatte sind Schätzwerte. Sie stammen aus Suchtreffern, die Seiten waren nicht direkt lesbar. Geprüft ist, dass die Preisspanne der Quelle zum Listenpreis passt. Gegenprobe: ADAC-Testkäufe Anfang 2026 ergaben 18,8 % beim iX1, 9,2 % beim Inster und 25,4 % beim Atto 2.
+- Ein Prozentsatz gilt für alle Varianten eines Modells. Einzelne Ausstattungen können abweichen.
 - Startmonate der Versionen stammen zum Teil aus Suchtreffern, nicht aus der gelesenen Seite. Beim Model Y Premium nennen Quellen je nach Batterie 600 bis 629 km, der Wert ist als geschätzt markiert.
 - Der BMW iX ist nur noch als Bestandsfahrzeug zu haben.
 - Beim Bonus des Seal widersprechen sich BYDs Konfigurator (10.000 bis 11.000 €) und ein Händler (9.000 bis 10.000 €). Es gilt der Konfigurator.
