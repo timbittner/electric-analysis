@@ -57,6 +57,8 @@ export const HAENDLER = {
   'BMW i4': [11488, 58200, 58200, 'ma-i4', 0], 'BMW iX5': [9501, 102800, 102800, 'lu-ix5', 0],
   // Mercedes setzt den Preis selbst fest und zieht Privatkunden 5 % ab. Tesla gibt laut CAR-Studie für November 2026 nichts.
   'Mercedes *': [5, 100, 100, 'je-rabatt', 0], 'Tesla *': [0, 100, 100, 'car-tesla', 0],
+  // Beide werben damit, ohne Rabatte auszukommen. Einzelne Angebote gibt es trotzdem, beim Xpeng L03 zum Beispiel 14 %.
+  'Leapmotor *': [0, 100, 100, 'leap-rabatt', 0], 'Xpeng *': [0, 100, 100, 'xpeng-rabatt', 0],
 };
 
 export const ABGERUFEN = '2026-12-22';
@@ -66,6 +68,7 @@ const V = m => [`https://www.volkswagen.de/de/modelle/${m}.html/__ui/technische-
 const K = 'https://www.byd.com/de/konfiguration/', AD = 'https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/', W = 'https://de.wikipedia.org/wiki/', h = u => [u, 'hersteller'], s = u => [u, 'sekundaer'];
 
 export const QUELLEN = {
+  'leap-rabatt': ['https://www.firmenauto.de/branche/leapmotor-deutschland-wachstum-ohne-rabatte-stellantis-elektroautos/', 'sekundaer'], 'xpeng-rabatt': ['https://industriemagazin.at/automobil/xpeng-deutschland-vw-partner-elektroauto-ohne-rabattschlacht/', 'sekundaer'],
   evdb: ['https://github.com/gaia-charge/evdb/tree/173aaf5ae7720631f5dd9b50084afdac0ef41b24', 'evdb'],
   // BMW. Preislisten und Datenblätter aus dem Newsroom, Technik von bmw.de
   'bmw-4er-preise': h(N + 'das-bmw-4er-gran-coupe---preisliste-fuer-deutschland_20260724151112929/'), 'bmw-i4-blatt': h(N + 'technische-daten---bmw-i4-gueltig-ab-juli-2024/'),

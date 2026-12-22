@@ -1,4 +1,4 @@
-// Baut site/fahrzeuge.json aus data/fahrzeuge.js, data/gebraucht.js und data/tests.js. Aufruf: npm run daten
+// Baut site/fahrzeuge.json aus den Dateien in data/. Aufruf: npm run daten
 import { writeFileSync } from 'node:fs';
 import { GEBRAUCHT, QUELLEN_ALT, NCAP_ALT } from '../data/gebraucht.js';
 import { MESSUNGEN } from '../data/tests.js';
@@ -6,13 +6,20 @@ import { faktoren } from './messungen.js';
 import { MARKT, MARKT_AUKTION, WERTE, QUELLEN_RESTWERT } from '../data/restwert.js';
 import { LIEFERUNG } from '../data/lieferung.js';
 import { QUELLEN as QUELLEN_NEU, NCAP as NCAP_NEU, MODELLE, ABGERUFEN, BONUS, HAENDLER } from '../data/fahrzeuge.js';
+import { QUELLEN_WEITERE, NCAP_WEITERE, MODELLE_WEITERE } from '../data/weitere.js';
 import { FELDER, pruefe } from '../site/modell.js';
 
 const SPALTEN = ['variante', 'preis_eur', 'batterie_netto_kwh', 'wltp_km', 'vmax_kmh', 'beschleunigung_0_100_s', 'dc_10_80_min', 'anhaengelast_kg'];
 const BELEGT = [...Object.keys(FELDER), 'waermepumpe', 'ncap', 'version'];
-const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/\+/g, '-plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\+/g, '-plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const worte = s => (s ?? '').split(' ').filter(Boolean);
-const fehler = [], liste = [], ALLE = [...MODELLE, ...GEBRAUCHT], QUELLEN = { ...QUELLEN_NEU, ...QUELLEN_ALT, ...QUELLEN_RESTWERT }, NCAP = { ...NCAP_NEU, ...NCAP_ALT };
+const fehler = [], liste = [], NEUE = [...MODELLE, ...MODELLE_WEITERE], ALLE = [...NEUE, ...GEBRAUCHT], QUELLEN = { ...QUELLEN_NEU, ...QUELLEN_WEITERE, ...QUELLEN_ALT, ...QUELLEN_RESTWERT }, NCAP = { ...NCAP_NEU, ...NCAP_WEITERE, ...NCAP_ALT };
+
+for (const k in QUELLEN_WEITERE) if (QUELLEN_NEU[k]) fehler.push(`Quelle ${k} gibt es in fahrzeuge.js und weitere.js`);
+// Ohne eigene Rabattquelle gilt die Grenze zum unteren Viertel aller weiteren Marken, oder der kleinste Rabatt der Marke, wenn der niedriger ist.
+// Das ist bewusst niedrig und als Schätzwert markiert, damit kein Auto wegen eines geschätzten Rabatts vorn liegt.
+const anteil = ([ersparnis, von, bis]) => ersparnis / ((von + bis) / 2), unten = (l, teil) => l.length ? l.map(anteil).sort((a, b) => a - b)[Math.floor(l.length * teil)] : null;
+const mitRabatt = MODELLE_WEITERE.filter(m => m.rabatt), ersatz = marke => Math.min(unten(mitRabatt.filter(m => m.marke === marke).map(m => m.rabatt), 0) ?? 1, unten(mitRabatt.map(m => m.rabatt), 0.25) ?? 0);
 
 for (const m of ALLE) for (const [nr, z] of m.varianten.entries()) {
   const x = z[SPALTEN.length] ?? {}, w = Object.fromEntries(SPALTEN.map((s, i) => [s, z[i]]));
@@ -24,12 +31,14 @@ for (const m of ALLE) for (const [nr, z] of m.varianten.entries()) {
   const bonus = m.bonus?.[nr]; if (m.bonus && m.bonus.length !== m.varianten.length) fehler.push(`${id}: bonus braucht einen Wert je Variante`);
   if (bonus) Object.assign(v, { bonus_eur: bonus, bonus_bis: BONUS[m.marke].bis });
   if (m.gebraucht) v.gebraucht = m.gebraucht;
-  const rabatt = m.gebraucht ? null : HAENDLER[`${m.marke} ${m.modell}`] ?? HAENDLER[`${m.marke} *`];
-  if (!rabatt && !m.gebraucht) fehler.push(`${id}: üblicher Rabatt fehlt in HAENDLER`);
+  const rabatt = m.gebraucht ? null : m.rabatt ?? HAENDLER[`${m.marke} ${m.modell}`] ?? HAENDLER[`${m.marke} *`], ohneRabatt = !rabatt && MODELLE_WEITERE.includes(m); let andereVersion = false;
+  if (ohneRabatt) v.haendler_eur = Math.round(ersatz(m.marke) * w.preis_eur / 100) * 100;
+  else if (!rabatt && !m.gebraucht) fehler.push(`${id}: üblicher Rabatt fehlt in HAENDLER`);
   else if (rabatt) {
-    const [ersparnis, von, bis, , enthalten] = rabatt, ab = Math.min(...m.varianten.map(y => y[1]));
+    const [ersparnis, von, bis, , enthalten = 0] = rabatt, ab = Math.min(...m.varianten.map(y => y[1]));
     // Passt die Preisspanne der Quelle nicht zum Listenpreis, meint sie eine andere Version des Autos.
-    if (bis > 100 && (ab < von || ab > bis)) fehler.push(`${id}: Preis ab ${ab} liegt außerhalb der Spanne ${von} bis ${bis} der Rabattquelle`);
+    // Bei den weiteren Marken gilt der Anteil trotzdem, aber als Schätzwert, solange die Preise höchstens ein Zehntel auseinander liegen.
+    if (bis > 100 && (ab < von || ab > bis)) if (MODELLE_WEITERE.includes(m) && ab > von * 0.9 && ab < bis) andereVersion = true; else fehler.push(`${id}: Preis ab ${ab} liegt außerhalb der Spanne ${von} bis ${bis} der Rabattquelle`);
     v.haendler_eur = Math.max(0, Math.round((ersparnis - enthalten) / ((von + bis) / 2) * w.preis_eur / 100) * 100);
   }
   const rest = m.gebraucht ? null : WERTE[`${m.marke} ${m.modell}`] ?? WERTE[`${m.marke} *`] ?? [];
@@ -37,7 +46,7 @@ for (const m of ALLE) for (const [nr, z] of m.varianten.entries()) {
     const werte = rest.map(([p, , bezug]) => bezug === 'auktion' ? p + MARKT - MARKT_AUKTION : p);
     v.restwert_3j = Math.round(10 * (werte.length ? (werte.reduce((s, p) => s + p, 0) / werte.length + MARKT) / 2 : MARKT)) / 10;
   }
-  const lief = m.gebraucht ? null : LIEFERUNG[`${m.marke} ${m.modell}`];
+  const lief = m.gebraucht ? null : m.lieferung?.monate ? { ...LIEFERUNG[`${m.marke} ${m.modell}`], monate: [...m.lieferung.monate, ...LIEFERUNG[`${m.marke} ${m.modell}`]?.monate ?? []] } : m.lieferung ?? LIEFERUNG[`${m.marke} ${m.modell}`];
   if (lief) {
     const zeilen = (lief.monate ?? []).filter(([, , , , nur]) => !nur || nur === id).map(([url, von, bis, stand]) => ({ url, von, bis, stand }));
     v.lieferung = { von: zeilen.length ? Math.min(...zeilen.map(q => q.von)) : null, bis: zeilen.length ? Math.max(...zeilen.map(q => q.bis)) : null, bestand: !!lief.bestand, ab: lief.ab ?? null,
@@ -48,7 +57,7 @@ for (const m of ALLE) for (const [nr, z] of m.varianten.entries()) {
   const geschaetzt = [], je = {};
   for (const f of BELEGT) {
     if (v[f] === null || v[f] === undefined) continue;
-    const schaetz = worte(x.schaetz).includes(f) || (!x.von?.[f] && worte(m.schaetz).includes(f)) || (f === 'stirnflaeche_m2' && !flaeche) || (f === 'sitze' && !m.sitze);
+    const schaetz = worte(x.schaetz).includes(f) || (!x.von?.[f] && worte(m.schaetz).includes(f)) || (f === 'stirnflaeche_m2' && !flaeche) || (f === 'sitze' && !m.sitze) || (f === 'haendler_eur' && (ohneRabatt || andereVersion));
     if (schaetz) { geschaetzt.push(f); continue; }
     const q = f === 'ncap' ? 'ncap' : f === 'version' ? version[2] : f === 'bonus_eur' ? BONUS[m.marke].quelle(m.basis) : f === 'haendler_eur' ? rabatt[3]  : x.von?.[f] ?? m.von?.[f] ?? m.basis;
     if (f === 'restwert_3j') { for (const r of new Set([...rest.map(r => r[1]), 'rw-dat'])) (je[r] ??= []).push(f); continue; }
@@ -66,13 +75,13 @@ for (const m of MESSUNGEN) {
   if (!/^https?:\/\//.test(m.url) || !(m.kwh || m.km) || !['autobahn', 'ecotest', 'winter'].includes(m.art) || (m.passt !== 'genau' && !m.getestet)) fehler.push(`${m.id}: Messung von ${m.tester} ist unvollständig`);
   const { id, ...rest } = m; (v.messungen ??= []).push(rest);
 }
-for (const [art, o] of [['Lieferzeit', LIEFERUNG], ['Restwert', WERTE]]) for (const n in o) if (!n.endsWith('*') && !MODELLE.some(m => `${m.marke} ${m.modell}` === n)) fehler.push(`${art} für unbekanntes Modell ${n}`);
+for (const [art, o] of [['Lieferzeit', LIEFERUNG], ['Restwert', WERTE]]) for (const n in o) if (!n.endsWith('*') && !NEUE.some(m => `${m.marke} ${m.modell}` === n)) fehler.push(`${art} für unbekanntes Modell ${n}`);
 for (const o of Object.values(LIEFERUNG)) for (const [, , , , nur] of o.monate ?? []) if (nur && !liste.some(v => v.id === nur)) fehler.push(`Lieferzeit für unbekannte Variante ${nur}`);
 const stand = faktoren(liste, MESSUNGEN);
 for (const v of liste) fehler.push(...pruefe(v).map(f => `${v.id}: ${f}`));
 const doppelt = liste.map(v => v.id).filter((x, i, a) => a.indexOf(x) !== i); if (doppelt.length) fehler.push('id doppelt: ' + doppelt);
 if (fehler.length) { console.error(fehler.join('\n') + `\n${fehler.length} Fehler, nichts geschrieben`); process.exit(1); }
-const benutzt = new Set(['rw-dat', ...Object.values(WERTE).flat().map(r => r[1]), ...ALLE.flatMap(m => [(HAENDLER[`${m.marke} ${m.modell}`] ?? HAENDLER[`${m.marke} *`] ?? [])[3], m.basis, ...Object.values(m.von ?? {}), m.version?.[2], ...Object.values(m.versionJe ?? {}).map(x => x[2]), ...(m.bonus ? [BONUS[m.marke].quelle(m.basis)] : []), ...m.varianten.flatMap(z => Object.values(z[8]?.von ?? {}))])]);
+const benutzt = new Set(['rw-dat', ...MODELLE_WEITERE.map(m => m.rabatt?.[3]), ...Object.values(WERTE).flat().map(r => r[1]), ...ALLE.flatMap(m => [(HAENDLER[`${m.marke} ${m.modell}`] ?? HAENDLER[`${m.marke} *`] ?? [])[3], m.basis, ...Object.values(m.von ?? {}), m.version?.[2], ...Object.values(m.versionJe ?? {}).map(x => x[2]), ...(m.bonus ? [BONUS[m.marke].quelle(m.basis)] : []), ...m.varianten.flatMap(z => Object.values(z[8]?.von ?? {}))])]);
 const unbenutzt = Object.keys(QUELLEN).filter(q => !benutzt.has(q)); if (unbenutzt.length) console.log('Quellen ohne Verwendung:', unbenutzt.join(', '));
 writeFileSync(new URL('../site/fahrzeuge.json', import.meta.url), '[\n' + liste.map(v => JSON.stringify(v)).join(',\n') + '\n]\n');
 console.log(`${liste.length} Varianten aus ${ALLE.length} Modellen geschrieben, davon ${GEBRAUCHT.length} gebraucht`);

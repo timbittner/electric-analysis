@@ -16,7 +16,7 @@ test('Verbrauch steigt mit Tempo und im Winter', () => {
   assert.ok(verbrauch(v, 70, { winter: true }) > verbrauch(v, 70));
 });
 test('Verbrauch bei 130 liegt für alle Fahrzeuge im plausiblen Bereich', () => {
-  for (const x of [...alle, ...echt]) { const w = verbrauch(x, 130) / 10; assert.ok(w > 13 && w < 33, `${x.id}: ${w}`); }
+  for (const x of [...alle, ...echt]) { const w = verbrauch(x, 130) / 10; assert.ok(w > 13 && w < (x.sitze >= 8 ? 44 : 33), `${x.id}: ${w}`); }
 });
 test('Reise: Stopps und Energiebilanz stimmen', () => {
   const r = reise(v, 800, 130, 70);
@@ -64,11 +64,11 @@ test('Prüfung: Testdaten gültig, echte Daten brauchen Quellen', () => {
   assert.deepEqual(pruefe(gut), []); assert.deepEqual(pruefe({ ...gut, version: { name: 'Facelift', seit: '2026' } }), []);
   for (const version of [undefined, { name: 'Facelift' }, { name: 'Facelift', seit: '2026-13' }, { seit: '2026' }]) assert.ok(pruefe({ ...gut, version }).some(x => x.includes('version')));
 });
-test('Echte Daten: gültig, mit Quelle und aktuell aus data/fahrzeuge.js gebaut', async () => {
+test('Echte Daten: gültig, mit Quelle und aktuell aus data/ gebaut', async () => {
   for (const x of echt) assert.deepEqual(pruefe(x), [], x.id);
   assert.equal(new Set(echt.map(x => x.id)).size, echt.length); assert.ok(echt.every(x => !x.testdaten));
-  const { MODELLE } = await import('../data/fahrzeuge.js'), { GEBRAUCHT } = await import('../data/gebraucht.js');
-  assert.deepEqual(echt.map(x => [x.modell, x.variante, x.preis_eur, x.wltp_km]), [...MODELLE, ...GEBRAUCHT].flatMap(m => m.varianten.map(z => [m.modell, z[0], z[1], z[3]])), 'npm run daten fehlt');
+  const { MODELLE } = await import('../data/fahrzeuge.js'), { MODELLE_WEITERE } = await import('../data/weitere.js'), { GEBRAUCHT } = await import('../data/gebraucht.js');
+  assert.deepEqual(echt.map(x => [x.modell, x.variante, x.preis_eur, x.wltp_km]), [...MODELLE, ...MODELLE_WEITERE, ...GEBRAUCHT].flatMap(m => m.varianten.map(z => [m.modell, z[0], z[1], z[3]])), 'npm run daten fehlt');
   for (const x of echt.filter(x => x.gebraucht)) assert.ok(x.gebraucht.baujahr + x.gebraucht.alter_jahre === 2026 && !x.haendler_eur && !x.bonus_eur && x.id.startsWith('g-'), x.id);
   assert.ok(echt.every(x => x.messfaktor > 0.85 && x.messfaktor < 1.2), 'Messfaktor unplausibel');
 });

@@ -21,7 +21,13 @@ export const WERTE = {
   'BMW iX3': [[57.7, 'rw-schwacke', 'prognose']],
   'BMW i4': [[43, 'rw-ams', 'auktion']],
   'BMW iX': [[36.3, 'rw-hh', 'auktion']],
-  'BYD *': [[41.2, 'rw-ams', 'auktion']], // alle chinesischen Marken
+  // Der Wert gilt für alle chinesischen Marken zusammen.
+  'BYD *': [[41.2, 'rw-ams', 'auktion']],
+  'MG *': [[41.2, 'rw-ams', 'auktion']],
+  'Xpeng *': [[41.2, 'rw-ams', 'auktion']],
+  'Leapmotor *': [[41.2, 'rw-ams', 'auktion']],
+  'Audi A6 Avant e-tron': [[51.4, 'rw-schwacke', 'prognose']],
+  'Mini Aceman': [[51.4, 'rw-schwacke', 'prognose']],
   'Hyundai Ioniq 5': [[48.4, 'rw-hh', 'auktion']],
   'Hyundai Ioniq 6': [[48, 'rw-dmt', 'prognose']],
   'Tesla Model 3': [[53, 'rw-bf', 'prognose'], [57.6, 'rw-aampere', 'auktion']],

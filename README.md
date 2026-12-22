@@ -2,7 +2,7 @@
 
 Vergleicht Elektroautos für den deutschen Markt nach dem Prinzip von Artificial Analysis: ein Score aus normierten Fahraufgaben gegen die Kosten derselben Aufgaben, mit Pareto-Linie.
 
-Stand v0.6 vom 22.12.2026: 89 Neuwagen-Varianten und 25 Gebrauchte von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
+Stand v0.6 vom 22.12.2026: 365 Neuwagen-Varianten von 31 Marken und 25 Gebrauchte von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
 
 ## Starten
 
@@ -17,6 +17,7 @@ Danach http://localhost:8000 öffnen. Es gibt keinen Build-Schritt und keine Abh
 | `site/modell.js` | Aufgaben, Gewichte, Verbrauchs- und Kostenmodell, Datenprüfung |
 | `site/app.js`, `site/index.html` | Oberfläche |
 | `data/fahrzeuge.js` | Gepflegte Fahrzeugtabelle mit Quellen. Hier wird geändert |
+| `data/weitere.js` | Neuwagen aller weiteren Marken, dazu Rabatt und Lieferzeit am Modell |
 | `data/gebraucht.js` | Gebrauchtwagen mit Baujahr, Laufleistung und typischem Preis |
 | `data/restwert.js` | Restwerte nach drei Jahren je Modell oder Marke |
 | `data/lieferung.js` | Lieferzeiten der Neuwagen mit Quelle und Monat |
@@ -32,7 +33,7 @@ Eine Aufgabe ändern oder ergänzen: Eintrag in `AUFGABEN` und Gewicht in `STAND
 
 ## Daten aktualisieren
 
-1. Zahl in `data/fahrzeuge.js` ändern, von Hand oder durch einen Agenten. Bei neuer Quelle einen Eintrag in `QUELLEN` ergänzen. Weicht das Abrufdatum einer Quelle von `ABGERUFEN` ab, kommt es als dritter Wert dazu.
+1. Zahl in `data/fahrzeuge.js` oder `data/weitere.js` ändern, von Hand oder durch einen Agenten. Bei neuer Quelle einen Eintrag in `QUELLEN` ergänzen. Weicht das Abrufdatum einer Quelle von `ABGERUFEN` ab, kommt es als dritter Wert dazu.
 2. `npm run daten` ausführen. Das Skript prüft jede Variante und schreibt nur, wenn alles stimmt.
 3. `npm test` ausführen.
 
@@ -100,10 +101,15 @@ Die Fahrzeugdaten in `site/fahrzeuge.json` und `data/` stehen unter [CC BY-SA 4.
 
 ## Bekannte Schwächen der Daten
 
+- Gebrauchte und Autobahntests gibt es nur für BMW, BYD, Hyundai, Mercedes, Tesla und VW. Alle anderen Marken bekommen die mittlere Abweichung der Tests.
+- Bei den weiteren Marken stammen Technik und Preise meist aus dem ADAC-Autokatalog, nicht aus Preislisten der Hersteller. Den cw-Wert mussten wir oft schätzen.
+- Fehlt dort eine Rabattquelle, nimmt das Skript einen bewusst niedrigen Schätzwert: das untere Viertel aller bekannten Rabatte oder den kleinsten der Marke. Leapmotor und Xpeng stehen auf 0, weil sie laut Presse ohne Rabatte verkaufen.
+- Je Modell sind höchstens drei Varianten enthalten.
+- Autos ohne Euro-NCAP-Ergebnis können nicht unschlagbar sein, solange die Aufgabe Unfallschutz aktiv ist. Das trifft vor allem Neuheiten und Kleinbusse.
 - Die Tests stammen aus Suchtreffern. Meist fehlt die Temperatur, dann rechnet das Skript mit 10 °C. Der größte Teil kommt von einem einzigen Tester.
 - Für 150 und 160 km/h gibt es keine Messung. Der Faktor von 113 bis 130 km/h gilt dort weiter.
 - Versicherung und Wartung sind für Gebrauchte so hoch wie für Neuwagen.
-- Eigene Restwerte gibt es nur für 7 Modelle und für BYD als Marke (alle chinesischen Marken zusammen). Sie zählen zur Hälfte, weil sich die Quellen um bis zu 16 Punkte widersprechen. Der Verlauf über die Jahre ist für alle Autos gleich, die Kilometer im Jahr ändern den Restwert nicht.
+- Eigene Restwerte gibt es nur für 9 Modelle und einen gemeinsamen für BYD, MG, Xpeng und Leapmotor. Sie zählen zur Hälfte, weil sich die Quellen um bis zu 16 Punkte widersprechen. Der Verlauf über die Jahre ist für alle Autos gleich, die Kilometer im Jahr ändern den Restwert nicht.
 - Der Restwert zählt ab Listenpreis. Autos mit hohem Rabatt sehen beim Verkauf nach fünf Jahren deshalb etwas zu gut aus, denn hohe Rabatte drücken auch die Gebrauchtpreise.
 - Lieferzeiten kommen aus Suchtreffern, nicht von den Seiten selbst. Sie gelten meist für die ganze Baureihe und veralten in wenigen Wochen.
 - Gebrauchtpreise stammen aus Suchtreffern, meist AutoUncle. 18 von 25 mischen mehrere Versionen einer Baureihe. Technische Lücken sind geschätzt und markiert.
