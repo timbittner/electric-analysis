@@ -1,7 +1,7 @@
 // Rechenmodell für Electric Analysis. Reine Funktionen, keine Abhängigkeit zur Seite.
 // Alle Annahmen stehen in STANDARD (vom Nutzer einstellbar) oder PHYSIK (fest).
 
-export const INDEX_VERSION = '0.5';
+export const INDEX_VERSION = '0.6';
 
 export const PHYSIK = {
   luftdichte: 1.2, luftdichteWinter: 1.29,  // kg/m³ bei ca. 20 °C und 0 °C
@@ -13,6 +13,9 @@ export const PHYSIK = {
   stoppMin: 6,                  // Abfahren, Anstecken, Zurückfahren je Ladestopp
   verkehrKmh: 100,              // Tempo auf Abschnitten mit Limit oder dichtem Verkehr
   anhaengerFaktor: 1.9,
+  // Marktwert in % vom Listenpreis nach Jahren. 3 Jahre: DAT. 5 Jahre und das Niveau alter Autos (30 bis 35 %): Fraunhofer ISI. 0 und 15 Jahre: Annahme.
+  wertverlauf: [[0, 80], [3, 51.7], [5, 42.5], [8, 33], [15, 15]],
+  privatAbschlag: 0.08,         // so viel weniger als der Händler bekommt ein privater Verkäufer (DAT)
   alterungProJahr: 0.01, alterungProKm: 0.03 / 100000, // Kapazitätsverlust, trifft Aviloos Mediane (etwa 95 % bei 50.000 km, 90 % bei 150.000 km) grob
 };
 
@@ -24,7 +27,8 @@ export const STANDARD = {
   tests: true,                  // Autobahnverbrauch an unabhängige Messungen anpassen
   kosten: {
     modus: 'kaputt',            // 'kaputt' = Kaufpreis komplett abgefahren, 'verkauf' = Restwert abziehen
-    jahre: 15, kmJahr: 15000, restwert: 45,
+    jahre: 15, kmJahr: 15000,
+    restwertArt: 'modell', restwert: 45, // 'modell' = geschätzt nach Alter und Modell, 'fest' = restwert in % vom gezahlten Preis
     foerderung: 0,              // staatlich, je nach Haushalt 3.000 bis 6.000 €
     rabatt: 'markt',            // 'markt' = Herstellerbonus und üblicher Händlerrabatt, 'bonus' = nur Hersteller, 'liste' = keiner
     versicherung: 700, wartung: 600,
@@ -138,10 +142,23 @@ export const kaufpreis = (v, k) => Math.max(0, v.preis_eur - rabattVon(v, k) - (
 /** Jahre, auf die sich der Preis verteilt. Wer bis zum Ende fährt, hat bei einem Gebrauchten nur noch die Restlaufzeit. */
 export const nutzungsjahre = (v, k) => v.gebraucht && k.modus !== 'verkauf' ? Math.max(1, Math.min(k.jahre - v.gebraucht.alter_jahre, k.jahre - v.gebraucht.km / k.kmJahr)) : k.jahre;
 
+// Zwischen den Stützstellen fällt der Wert jedes Jahr um den gleichen Prozentsatz, nach der letzten geht es so weiter.
+function marktwert(jahre) {
+  const p = PHYSIK.wertverlauf, n = p.findIndex(([j]) => j > jahre), i = n < 0 ? p.length - 2 : n - 1, [a, x] = p[i], [b, y] = p[i + 1];
+  return x * (y / x) ** ((jahre - a) / (b - a));
+}
+/** Was das Auto beim Verkauf nach k.jahre noch bringt, höchstens der gezahlte Preis. */
+export function restwert(v, k) {
+  if (k.restwertArt === 'fest') return Math.min(kaufpreis(v, k), (v.preis_eur - rabattVon(v, k)) * k.restwert / 100);
+  const alt = v.gebraucht?.alter_jahre ?? 0;
+  const wert = v.gebraucht ? marktwert(alt + k.jahre) / marktwert(alt) : (v.restwert_3j ?? marktwert(3)) / 100 * marktwert(k.jahre) / marktwert(3);
+  return Math.min(kaufpreis(v, k), v.preis_eur * wert * (1 - PHYSIK.privatAbschlag));
+}
+
 export function fixkostenProKm(v, k) {
   const an = x => !k.aus.includes(x), kmGesamt = nutzungsjahre(v, k) * k.kmJahr;
   const netto = kaufpreis(v, k);
-  const rest = k.modus === 'verkauf' ? Math.min(netto, (v.preis_eur - rabattVon(v, k)) * k.restwert / 100) : 0;
+  const rest = k.modus === 'verkauf' ? restwert(v, k) : 0;
   return {
     kauf: an('kauf') ? (netto - rest) / kmGesamt : 0,
     versicherung: an('versicherung') ? k.versicherung / k.kmJahr : 0,
@@ -189,9 +206,15 @@ export const FELDER = {
   preis_eur: ['Listenpreis brutto ohne Boni', 3000, 300000], batterie_netto_kwh: ['Batterie netto', 15, 150], wltp_km: ['WLTP-Reichweite kombiniert', 100, 1000],
   vmax_kmh: ['Höchstgeschwindigkeit', 90, 350], beschleunigung_0_100_s: ['0 bis 100 km/h', 1.5, 25], cw: ['Luftwiderstandsbeiwert', 0.17, 0.45], stirnflaeche_m2: ['Stirnfläche', 1.8, 3.6],
   dc_10_80_min: ['Schnellladen 10 bis 80 %', 8, 90], sitze: ['Sitzplätze', 2, 9], kofferraum_l: ['Kofferraum', 50, 2500],
-  isofix: ['Isofix-Plätze', 0, 6, 'optional'], anhaengelast_kg: ['Anhängelast gebremst', 0, 3500, 'optional'], laenge_mm: ['Länge', 2500, 6000, 'optional'], wendekreis_m: ['Wendekreis', 7, 15, 'optional'], bonus_eur: ['Nachlass des Herstellers', 0, 30000, 'optional'], haendler_eur: ['Üblicher Händlerrabatt', 0, 60000, 'optional'],
+  isofix: ['Isofix-Plätze', 0, 6, 'optional'], anhaengelast_kg: ['Anhängelast gebremst', 0, 3500, 'optional'], laenge_mm: ['Länge', 2500, 6000, 'optional'], wendekreis_m: ['Wendekreis', 7, 15, 'optional'], bonus_eur: ['Nachlass des Herstellers', 0, 30000, 'optional'], haendler_eur: ['Üblicher Händlerrabatt', 0, 60000, 'optional'], restwert_3j: ['Restwert nach 3 Jahren', 20, 75, 'optional'],
 };
 
+const URLTEXT = /^https?:\/\/[^\s"'<>]+$/, MONAT = /^\d{4}-\d{2}$/;
+function pruefeLieferung(l) {
+  const g = x => Number.isInteger(x) && x >= 0 && x <= 60, q = x => URLTEXT.test(x?.url) && MONAT.test(x?.stand);
+  return typeof l === 'object' && (l.bestand === true || (g(l.von) && g(l.bis) && l.von <= l.bis)) && Array.isArray(l.quellen) && l.quellen.length > 0 && l.quellen.every(x => q(x) && (x.bis === undefined || (g(x.von) && g(x.bis))))
+    && (!l.ab || MONAT.test(l.ab)) && (!l.lager || (q(l.lager) && Number.isInteger(l.lager.anzahl)));
+}
 /** Gibt eine Liste von Fehlern zurück. Leer heißt verwendbar. */
 export function pruefe(v) {
   const f = [];
@@ -213,6 +236,7 @@ export function pruefe(v) {
   if ((v.bonus_eur ?? 0) + (v.haendler_eur ?? 0) >= v.preis_eur) f.push('Rabatte sind höher als der Preis');
   if (v.gebraucht && !(v.gebraucht.alter_jahre > 0 && v.gebraucht.alter_jahre <= 15 && v.gebraucht.km > 0 && v.gebraucht.km <= 300000 && v.gebraucht.baujahr >= 2010)) f.push('gebraucht braucht alter_jahre, km und baujahr');
   if (v.messfaktor !== undefined && !(v.messfaktor >= 0.7 && v.messfaktor <= 1.5)) f.push(`messfaktor = ${v.messfaktor} liegt außerhalb von 0.7 bis 1.5`);
+  if (v.lieferung && !pruefeLieferung(v.lieferung)) f.push('lieferung braucht von und bis in Monaten oder bestand, dazu quellen mit url und stand (JJJJ-MM)');
   if (!v.testdaten) {
     if (!v.version?.name || !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v.version.seit ?? '')) f.push('version braucht name und seit (JJJJ oder JJJJ-MM)');
     const belegt = new Set();

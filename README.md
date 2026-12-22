@@ -2,7 +2,7 @@
 
 Vergleicht Elektroautos für den deutschen Markt nach dem Prinzip von Artificial Analysis: ein Score aus normierten Fahraufgaben gegen die Kosten derselben Aufgaben, mit Pareto-Linie.
 
-Stand v0.5 vom 22.12.2026: 89 Neuwagen-Varianten und 25 Gebrauchte von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
+Stand v0.6 vom 22.12.2026: 89 Neuwagen-Varianten und 25 Gebrauchte von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
 
 ## Starten
 
@@ -18,6 +18,8 @@ Danach http://localhost:8000 öffnen. Es gibt keinen Build-Schritt und keine Abh
 | `site/app.js`, `site/index.html` | Oberfläche |
 | `data/fahrzeuge.js` | Gepflegte Fahrzeugtabelle mit Quellen. Hier wird geändert |
 | `data/gebraucht.js` | Gebrauchtwagen mit Baujahr, Laufleistung und typischem Preis |
+| `data/restwert.js` | Restwerte nach drei Jahren je Modell oder Marke |
+| `data/lieferung.js` | Lieferzeiten der Neuwagen mit Quelle und Monat |
 | `data/tests.js` | Messungen unabhängiger Tester |
 | `scripts/messungen.js` | Vergleicht die Autobahntests mit der Rechnung und leitet `messfaktor` ab |
 | `scripts/daten-bauen.js` | Baut daraus `site/fahrzeuge.json`, Aufruf mit `npm run daten` |
@@ -74,7 +76,9 @@ Die Seite ist danach für jeden im Netz sichtbar, auch wenn das Repo privat blei
 - Die Tests stammen aus Suchtreffern. Meist fehlt die Temperatur, dann rechnet das Skript mit 10 °C. Der größte Teil kommt von einem einzigen Tester.
 - Für 150 und 160 km/h gibt es keine Messung. Der Faktor von 113 bis 130 km/h gilt dort weiter.
 - Versicherung und Wartung sind für Gebrauchte so hoch wie für Neuwagen.
-- Der Restwert beim Verkauf ist für neue und gebrauchte Autos der gleiche Prozentsatz.
+- Eigene Restwerte gibt es nur für 7 Modelle und für BYD als Marke (alle chinesischen Marken zusammen). Sie zählen zur Hälfte, weil sich die Quellen um bis zu 16 Punkte widersprechen. Der Verlauf über die Jahre ist für alle Autos gleich, die Kilometer im Jahr ändern den Restwert nicht.
+- Der Restwert zählt ab Listenpreis. Autos mit hohem Rabatt sehen beim Verkauf nach fünf Jahren deshalb etwas zu gut aus, denn hohe Rabatte drücken auch die Gebrauchtpreise.
+- Lieferzeiten kommen aus Suchtreffern, nicht von den Seiten selbst. Sie gelten meist für die ganze Baureihe und veralten in wenigen Wochen.
 - Gebrauchtpreise stammen aus Suchtreffern, meist AutoUncle. 18 von 25 mischen mehrere Versionen einer Baureihe. Technische Lücken sind geschätzt und markiert.
 
 - Herstellerboni gibt es nur für VW (offizielle Tabelle) und BYD (Konfigurator).

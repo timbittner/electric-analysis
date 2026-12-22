@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte, nutzungsjahre, restkapazitaet } from '../site/modell.js';
+import { restwert, STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte, nutzungsjahre, restkapazitaet } from '../site/modell.js';
 const alle = JSON.parse(readFileSync(new URL('./testfahrzeuge.json', import.meta.url)));
 const echt = JSON.parse(readFileSync(new URL('../site/fahrzeuge.json', import.meta.url)));
 const v = alle.find(x => x.id === 'test-kompakt-58'), konf = f => { const k = structuredClone(STANDARD); f(k); return k; };
@@ -85,7 +85,7 @@ test('Herstellerbonus: abschaltbar, läuft ab und zählt getrennt von der Förde
   assert.ok(pruefe({ ...w, bonus_bis: undefined }).length); assert.ok(bewerte(w).kosten100 < bewerte(v).kosten100);
 });
 test('Restwert richtet sich nach dem Preis mit Bonus, sonst würde ein hoher Nachlass doppelt helfen', () => {
-  const w = { ...v, bonus_eur: 10000, bonus_bis: '2026-12-31' }, k = { ...STANDARD.kosten, modus: 'verkauf', jahre: 5 };
+  const w = { ...v, bonus_eur: 10000, bonus_bis: '2026-12-31' }, k = { ...STANDARD.kosten, modus: 'verkauf', jahre: 5, restwertArt: 'fest' };
   assert.ok(Math.abs(fixkostenProKm(w, k).kauf - (v.preis_eur - 10000) * (1 - k.restwert / 100) / (5 * k.kmJahr)) < 1e-9);
 });
 test('Reichweite am Stück: Zahl für das Diagramm, leer wenn das Auto das Tempo nicht schafft', () => {
@@ -124,4 +124,21 @@ test('Gebrauchte: Restlaufzeit, gealterte Batterie, keine Förderung', () => {
   assert.equal(kaufpreis(g, { ...k, foerderung: 6000 }), v.preis_eur); assert.ok(restkapazitaet(g) < 1 && restkapazitaet(g) > 0.9); assert.equal(restkapazitaet(v), 1);
   const weit = x => bewerte(x).aufgaben.find(a => a.id === 'vollgas').reichweite;
   assert.ok(Math.abs(weit(g) / weit(v) - restkapazitaet(g)) < 1e-9); assert.ok(pruefe({ ...g, gebraucht: { alter_jahre: 3 } }).length);
+});
+test('Restwert je Modell: fällt mit den Jahren, folgt dem Modellwert, nie über dem Kaufpreis', () => {
+  const k = j => ({ ...STANDARD.kosten, modus: 'verkauf', jahre: j, foerderung: 0 }), jung = { ...v, gebraucht: null }, w = [1, 2, 3, 4, 5, 8, 12, 20].map(j => restwert(jung, k(j)));
+  for (let i = 1; i < w.length; i++) assert.ok(w[i] < w[i - 1] && w[i] > 0);
+  assert.ok(Math.abs(restwert({ ...jung, restwert_3j: 51.7 }, k(3)) - v.preis_eur * 0.517 * 0.92) < 1e-6);
+  assert.ok(restwert({ ...jung, restwert_3j: 55 }, k(5)) > restwert({ ...jung, restwert_3j: 45 }, k(5)));
+  assert.equal(restwert({ ...jung, haendler_eur: v.preis_eur * 0.6 }, k(1)), v.preis_eur * 0.4);
+});
+test('Gebrauchte verlieren vom heutigen Preis aus weiter, aber langsamer als Neuwagen', () => {
+  const k = { ...STANDARD.kosten, modus: 'verkauf', jahre: 5, foerderung: 0 }, alt = { ...v, gebraucht: { baujahr: 2022, alter_jahre: 4, km: 60000 } };
+  assert.ok(restwert(alt, k) / alt.preis_eur > restwert({ ...v, gebraucht: null }, k) / v.preis_eur);
+  assert.ok(restwert(alt, k) < alt.preis_eur);
+});
+test('Lieferzeit: Spanne und Quellen werden geprüft', () => {
+  const l = { von: 3, bis: 6, bestand: false, ab: null, lager: null, quellen: [{ url: 'https://a.de/x', von: 3, bis: 6, stand: '2026-12' }] }, ok = x => !pruefe({ ...v, lieferung: { ...l, ...x } }).some(f => f.startsWith('lieferung'));
+  assert.ok(ok({})); assert.ok(ok({ von: null, bis: null, bestand: true, quellen: [{ url: 'https://a.de/x', stand: '2026-12' }] }));
+  for (const x of [{ von: 7 }, { bis: '6' }, { quellen: [] }, { quellen: [{ url: 'javascript:x', stand: '2026-12' }] }, { ab: 'bald' }, { lager: { anzahl: '<b>', url: 'https://a.de/', stand: '2026-12' } }]) assert.ok(!ok(x), JSON.stringify(x));
 });
