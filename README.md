@@ -26,7 +26,7 @@ Danach http://localhost:8000 öffnen. Es gibt keinen Build-Schritt und keine Abh
 | `scripts/daten-bauen.js` | Baut daraus `site/fahrzeuge.json`, Aufruf mit `npm run daten` |
 | `site/fahrzeuge.json` | Erzeugte Daten für die Seite, nicht von Hand ändern |
 | `data/evdb/` | Freie Fahrzeugdatenbank evdb als SQLite, nur zum Abgleich und für Lücken |
-| `.github/workflows/pages.yml` | Stellt `site/` auf Knopfdruck auf GitHub Pages |
+| `.github/workflows/pages.yml` | Stellt `site/` nach jeder Änderung auf GitHub Pages |
 | `test/` | Tests, Aufruf mit `npm test` |
 
 Die Reihenfolge "der beste Kompromiss" sortiert die Unschlagbaren nach ihrem Abstand zur Ecke links oben im Diagramm, siehe `nachMitte` in `site/modell.js`.
@@ -72,7 +72,9 @@ Die Seite läuft ohne Server und lädt nichts von fremden Adressen, auch die Sch
 2. Unter Settings > Pages die Source auf "GitHub Actions" stellen.
 3. Unter Actions den Ablauf "GitHub Pages" mit "Run workflow" starten. Er prüft erst Tests und Daten und lädt dann `site/` hoch.
 
-Die Seite ist danach für jeden im Netz sichtbar, auch wenn das Repo privat bleibt. Neue Stände gehen nur auf Knopfdruck online, nicht bei jedem Push.
+Danach startet der Ablauf von selbst, sobald ein Push auf `main` etwas in `site/` ändert. Schlägt ein Test fehl, bleibt der alte Stand online. Wer etwas ausprobieren will, ohne es zu veröffentlichen, nimmt einen eigenen Branch.
+
+Die Seite ist danach für jeden im Netz sichtbar, auch wenn das Repo privat bleibt.
 
 ### Impressum
 

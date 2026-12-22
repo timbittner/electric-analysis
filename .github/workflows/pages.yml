@@ -1,7 +1,12 @@
-# Stellt den Ordner site/ auf GitHub Pages. Läuft nur, wenn du ihn startest: Actions > GitHub Pages > Run workflow.
+# Stellt den Ordner site/ auf GitHub Pages. Läuft bei jedem Push auf main, der die Seite ändert,
+# und von Hand über Actions > GitHub Pages > Run workflow. Schlägt ein Test fehl, bleibt der alte Stand online.
 # Vorher einmal: Settings > Pages > Source auf "GitHub Actions" stellen. Die Seite ist danach öffentlich.
 name: GitHub Pages
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
