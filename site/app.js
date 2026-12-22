@@ -317,6 +317,8 @@ async function start(d) {
   try { const r = await fetch('fahrzeuge.json'); if (!r.ok) throw new Error(r.status); autos = await r.json(); }
   catch { $('titel').textContent = 'Fahrzeugdaten konnten nicht geladen werden'; $('unter').textContent = 'Lade die Seite neu. Lokal braucht sie einen kleinen Webserver, siehe README.'; return; }
   zeigeMarken(); rechne();
+  // Leere Datei heißt kein Impressum. Der Text kommt beim Veröffentlichen hinein, siehe README.
+  fetch('impressum.txt').then(r => r.ok ? r.text() : '').then(t => { $('impressumtext').textContent = t.trim(); $('impressum').hidden = !t.trim(); }).catch(() => {});
   const ro = new ResizeObserver(zeichne); ro.observe($('chart')); document.fonts?.ready.then(zeichne);
 }
 const hot = window.claude?.hot;

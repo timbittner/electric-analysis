@@ -71,6 +71,31 @@ Die Seite läuft ohne Server und lädt nichts von fremden Adressen, auch die Sch
 
 Die Seite ist danach für jeden im Netz sichtbar, auch wenn das Repo privat bleibt. Neue Stände gehen nur auf Knopfdruck online, nicht bei jedem Push.
 
+### Impressum
+
+Ohne Eintrag zeigt die Seite kein Impressum. So kommt eins dazu:
+
+1. Unter Settings > Secrets and variables > Actions ein "New repository secret" mit dem Namen `IMPRESSUM` anlegen.
+2. Die Vorlage ausfüllen, als Wert einfügen und den Ablauf "GitHub Pages" neu starten.
+
+```
+Vorname Nachname
+Straße Hausnummer
+PLZ Ort
+
+E-Mail: name@example.org
+
+Private Seite ohne Werbung. Alle Angaben ohne Gewähr.
+
+Datenschutz: Die Seite liegt bei GitHub Pages. GitHub speichert beim Aufruf die IP-Adresse. Deine Einstellungen bleiben in deinem Browser, die Seite setzt keine Cookies.
+```
+
+Die Anschrift steht so nur auf der Seite und nicht in der Git-Historie, aus der sie kaum wieder zu entfernen wäre. Trag sie deshalb nicht direkt in `site/impressum.txt` ein. Die Vorlage ist keine Rechtsberatung.
+
+## Lizenz der Daten
+
+Die Fahrzeugdaten in `site/fahrzeuge.json` und `data/*.js` stehen unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), weil sie Werte aus [evdb von Gaia Charge](https://github.com/gaia-charge/evdb) enthalten. Diese Werte sind ausgewählt und zum Teil umgerechnet, in der Datei tragen sie die Quellenart `evdb`. Die Lizenz gilt für die Zusammenstellung, nicht für die verlinkten Quellen. Die Schriften stehen unter der SIL Open Font License, siehe `site/fonts/OFL.txt`. Für den Programmcode ist noch keine Lizenz festgelegt.
+
 ## Bekannte Schwächen der Daten
 
 - Die Tests stammen aus Suchtreffern. Meist fehlt die Temperatur, dann rechnet das Skript mit 10 °C. Der größte Teil kommt von einem einzigen Tester.
