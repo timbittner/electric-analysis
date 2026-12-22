@@ -37,10 +37,18 @@ const GELD = [['jahre', 'Haltedauer in Jahren', 1, 30, 1, 'So lange fährst du d
 const STROM = [['heimpreis', 'Zuhause, € je kWh', 0, 2, 0.01, 'Dein Haushaltsstrom oder Autostromtarif.'], ['heimanteil', 'Anteil zuhause in %', 0, 100, 5, 'So viel vom Alltagsstrom lädst du zuhause, den Rest an normalen öffentlichen Säulen.'], ['acPreis', 'Öffentlich, € je kWh', 0, 2, 0.01, 'Preis an normalen Säulen mit bis zu 22 kW.'], ['dcPreis', 'Schnelllader, € je kWh', 0, 2, 0.01, 'Preis an der Autobahn. Gilt für alles, was du auf langen Strecken nachlädst.']];
 
 const ACHSEN = {
-  kosten: { titel: 'Kosten pro 100 km', wert: b => b.kosten100, text: x => euro(x), tick: x => z(x) + ' €', ecke: 'kann viel, kostet wenig', mehr: 'teurere', satz: 'Kein anderes Auto mit vollständigen Daten kann bei gleichen Kosten mehr.' },
-  preis: { titel: 'Kaufpreis nach Bonus und Förderung', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), text: x => z(x) + ' €', tick: x => z(x / 1000) + ' Tsd. €', ecke: 'kann viel, kostet wenig', mehr: 'teurere', satz: 'Kein anderes Auto mit vollständigen Daten kann bei gleichem Preis mehr.' },
-  zeit: { titel: 'Reisezeit für 800 km, mit Laden', wert: b => b.aufgaben[0].stunden, text: zeit, tick: zeit, ecke: 'kann viel, kommt schnell an', mehr: 'langsamere', satz: 'Kein anderes Auto mit vollständigen Daten kann bei gleicher Reisezeit mehr.' },
+  kosten: { titel: 'Kosten pro 100 km', wert: b => b.kosten100, text: x => euro(x), tick: x => z(x) + ' €', bei: 'bei gleichen Kosten' },
+  preis: { titel: 'Kaufpreis nach Bonus und Förderung', wert: b => kaufpreis(b.fahrzeug, S.k.kosten), text: x => z(x) + ' €', tick: x => z(x / 1000) + ' Tsd. €', bei: 'bei gleichem Preis' },
 };
+const aufgabe = (b, id) => b.aufgaben.find(a => a.id === id);
+// Was nach oben zeigt. dir = -1 heißt: weniger ist besser, die Skala steht dann kopf. tempo nennt die Aufgabe, deren Tempo gilt.
+const MASSE = {
+  score: { titel: () => 'Score', dir: 1, wert: b => b.score, text: x => z(x), tick: x => z(x), balken: x => x, ecke: 'kann viel, kostet wenig', kann: b => `kann ${b} mehr`, voll: b => !b.unvollstaendig },
+  zeit: { titel: () => `Reisezeit für 800 km bei ${S.k.tempo.urlaub} km/h`, dir: -1, tempo: 'urlaub', wert: b => aufgabe(b, 'urlaub').stunden, text: zeit, tick: zeit, balken: x => (12 - x) / 6 * 100, ecke: 'schnell da, kostet wenig', kann: b => `ist ${b} schneller am Ziel`, voll: () => true },
+  weit: { titel: () => `Reichweite am Stück bei ${S.k.tempo.vollgas} km/h`, dir: 1, tempo: 'vollgas', wert: b => aufgabe(b, 'vollgas').reichweite, text: x => z(x) + ' km', tick: x => z(x) + ' km', balken: x => x / 4.5, ecke: 'kommt weit, kostet wenig', kann: b => `kommt ${b} weiter`, voll: () => true },
+};
+const monat = s => s.split('-').reverse().join('/'), stand = v => v.version ? `${v.version.name}, seit ${monat(v.version.seit)}` : '';
+const STANDTIPP = 'Welcher Bauzustand gemeint ist. "Seit" nennt den Monat, ab dem es das Auto mit genau diesen Werten in Deutschland gibt. Alle Preise gelten für Neuwagen.';
 const SPALTEN = [
   { id: 'score', name: 'Score', wert: b => b.score, ab: true, tipp: '0 bis 100 Punkte. Gewichteter Mittelwert der neun Aufgaben.' },
   { id: 'kosten', name: '€ pro 100 km', wert: b => b.kosten100, tipp: 'Kaufpreis, Strom, Versicherung und Wartung zusammen, gemittelt über die Aufgaben.' },
@@ -49,7 +57,7 @@ const SPALTEN = [
 ];
 const KURZ = 12;
 
-const anfang = () => ({ k: kopie(STANDARD), profil: 'standard', laden: 'wallbox', x: 'kosten', wahl: null, ohne: [] });
+const anfang = () => ({ k: kopie(STANDARD), profil: 'standard', laden: 'wallbox', x: 'kosten', y: 'score', wahl: null, ohne: [] });
 let S = anfang(), autos = [], erg = [], linie = [], sortiert = { id: 'score', ab: true }, alleZeilen = false;
 
 // Gespeicherte Einstellungen über die Standardwerte legen, damit neue Felder nicht fehlen.
@@ -57,7 +65,7 @@ function uebernimm(d) {
   if (!d?.k) return;
   const n = anfang(), k = d.k;
   n.k = { ...n.k, ...k, tempo: { ...n.k.tempo, ...k.tempo }, aufgaben: { ...n.k.aufgaben, ...k.aufgaben }, kosten: { ...n.k.kosten, ...k.kosten } };
-  S = { ...n, profil: d.profil ?? 'eigen', laden: d.laden ?? 'eigen', x: ACHSEN[d.x] ? d.x : 'kosten', wahl: d.wahl ?? null, ohne: Array.isArray(d.ohne) ? d.ohne : [] };
+  S = { ...n, profil: d.profil ?? 'eigen', laden: d.laden ?? 'eigen', x: ACHSEN[d.x] ? d.x : 'kosten', y: MASSE[d.y] ? d.y : d.x === 'zeit' ? 'zeit' : 'score', wahl: d.wahl ?? null, ohne: Array.isArray(d.ohne) ? d.ohne : [] };
 }
 const merke = () => { try { localStorage.setItem('ea-einstellungen', JSON.stringify(S)); } catch {} };
 
@@ -66,6 +74,7 @@ function baue() {
   $('fragen').innerHTML = FRAGEN.map(f => `<fieldset><legend>${f.titel} <em id="${f.id}-eigen" hidden>angepasst</em>${hilfe(f.tipp)}</legend><div class="wahl">${f.wahl.map(([w, n, t]) => `<label data-tipp="${esc(t)}"><input type="radio" name="${f.id}" id="${f.id}-${w}" value="${w}" aria-description="${esc(t)}"><span>${n}</span></label>`).join('')}</div></fieldset>`).join('')
     + `<fieldset><legend>Was geht vom Preis ab? ${hilfe('Zieht Nachlässe vom Listenpreis ab. Händlerrabatte sind nicht enthalten.')}</legend><div class="preis"><label id="bonus-l"><input type="checkbox" id="bonus">Herstellerbonus</label><label data-tipp="${esc(FOERDERTIPP)}">Staatliche Förderung <select id="foerderung" aria-description="${esc(FOERDERTIPP)}">${foerderung.map(x => `<option value="${x}">${x ? z(x) + ' €' : 'keine'}</option>`).join('')}</select></label></div></fieldset>`;
   $('tempo').innerHTML = AUFGABEN.filter(a => a.tempo).map(a => `<div class="tempo" role="radiogroup" aria-label="Tempo ${a.name}"><span>${a.name}</span><span class="schilder">${[110, 130, 150, 160].map(t => `<label data-tipp="${a.name} mit ${t} km/h auf freier Strecke."><input type="radio" id="t-${a.id}-${t}" name="t-${a.id}" value="${t}" aria-label="${t} km/h"><span>${t}</span></label>`).join('')}</span></div>`).join('');
+  $('diagrammtempo').innerHTML = `<span class="schilder">${[110, 130, 150, 160].map(t => `<label data-tipp="Wunschtempo ${t} km/h. Gilt auch für diese Aufgabe im Score."><input type="radio" id="d-${t}" name="d-tempo" value="${t}" aria-label="${t} km/h"><span>${t}</span></label>`).join('')}</span>`;
   $('aufgaben').innerHTML = KATEGORIEN.map((kat, i) => `<div class="kat">${kat} <span id="kat-${i}"></span></div>` + AUFGABEN.filter(a => a.kat === i).map(a => `<div class="zeile" id="z-${a.id}" data-tipp="${esc(a.regel)}"><input type="checkbox" id="an-${a.id}" aria-description="${esc(a.regel)}"><span><label for="an-${a.id}">${a.name}</label>${hilfe(a.regel)}</span><input type="range" id="g-${a.id}" min="0" max="40" step="5" aria-label="Gewicht ${a.name}"><output id="o-${a.id}"></output></div>`).join('')).join('');
   $('posten').innerHTML = Object.entries(POSTEN).map(([id, [n, t]]) => `<label data-tipp="${esc(t)}"><input type="checkbox" id="p-${id}" aria-description="${esc(t)}">${n}</label>`).join('');
   const felder = l => l.map(([id, n, min, max, s, t]) => `<div class="zahl" id="f-${id}" data-tipp="${esc(t)}"><span><label for="k-${id}">${n}</label>${hilfe(t)}</span><input type="number" inputmode="decimal" id="k-${id}" min="${min}" max="${max}" step="${s}" aria-description="${esc(t)}"></div>`).join('');
@@ -90,46 +99,51 @@ function zeigeEinstellungen() {
   $('f-restwert').hidden = k.kosten.modus !== 'verkauf';
   for (const p in POSTEN) $('p-' + p).checked = !k.kosten.aus.includes(p);
   for (const [id] of [...GELD, ...STROM]) if (document.activeElement !== $('k-' + id)) $('k-' + id).value = k.kosten[id];
-  $('xachse').value = S.x;
+  $('xachse').value = S.x; $('yachse').value = S.y;
+  const t = MASSE[S.y].tempo; $('diagrammtempo').hidden = !t;
+  if (t) for (const e of $('diagrammtempo').querySelectorAll('input')) e.checked = +e.value === k.tempo[t];
 }
 
-const punktListe = () => erg.map(b => ({ b, id: b.fahrzeug.id, x: ACHSEN[S.x].wert(b), y: b.score })).filter(p => p.x !== null && p.y !== null);
+// y ist immer so gedreht, dass mehr besser ist. Den lesbaren Wert liefert wertText.
+const punktListe = () => { const M = MASSE[S.y]; return erg.map(b => { const y = M.wert(b); return { b, id: b.fahrzeug.id, x: ACHSEN[S.x].wert(b), y: y === null ? null : y * M.dir, voll: M.voll(b) }; }).filter(p => p.x !== null && p.y !== null); };
+const wertText = p => MASSE[S.y].text(p.y * MASSE[S.y].dir);
 
 function rechne() {
   S.k.kosten.heute = heute();
   erg = autos.filter(v => !S.ohne.includes(v.marke)).map(v => bewerte(v, S.k)).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  linie = pareto(punktListe().filter(p => !p.b.unvollstaendig));
+  linie = pareto(punktListe().filter(p => p.voll));
   if (!erg.some(b => b.fahrzeug.id === S.wahl)) S.wahl = (linie[Math.floor(linie.length / 2)] ?? { id: erg[0]?.fahrzeug.id }).id;
   const n = linie.length;
   $('titel').textContent = !n ? 'Nichts zu vergleichen' : n === 1 ? `${name(linie[0].b.fahrzeug)} schlägt alle` : `${n} von ${erg.length} E-Autos sind unschlagbar`;
-  $('unter').textContent = !n ? 'Wähle mindestens eine Marke und eine Aufgabe mit Fahrstrecke aus.' : n === 1 ? 'Kein anderes Auto ist bei dieser Einstellung in einem der beiden Punkte besser.' : ACHSEN[S.x].satz;
+  $('unter').textContent = !n ? S.y === 'weit' && erg.length ? `Keins der gewählten Autos fährt ${S.k.tempo.vollgas} km/h.` : 'Wähle mindestens eine Marke und eine Aufgabe mit Fahrstrecke aus.' : n === 1 ? 'Kein anderes Auto ist bei dieser Einstellung in einem der beiden Punkte besser.' : `Kein anderes Auto ${S.y === 'score' ? 'mit vollständigen Daten ' : ''}${MASSE[S.y].kann(ACHSEN[S.x].bei)}.`;
   zeichne(); beste(); tabelle(); detail(); merke();
 }
 
 const schritt = (spanne, n) => { const r = spanne / n, e = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].map(m => m * e).find(s => s >= r); };
 function zeichne() {
-  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, A = ACHSEN[S.x], alle = punktListe();
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, A = ACHSEN[S.x], M = MASSE[S.y], alle = punktListe();
   if (!W || !H) return;
   // Sehr teure Ausreißer würden den Rest zusammendrücken. Am Rand steht nur ihre Zahl, ausgewählte bleiben sichtbar.
   const sx0 = alle.map(p => p.x).sort((a, b) => a - b), q = t => sx0[Math.floor((sx0.length - 1) * t)], grenze = sx0.length < 20 ? Infinity : q(0.75) + 1.5 * (q(0.75) - q(0.25));
   const P = alle.filter(p => p.x <= grenze || p.id === S.wahl), weg = alle.filter(p => !P.includes(p)).sort((a, b) => a.x - b.x);
   if (!P.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Keine Daten für diese Auswahl</text>`; return; }
-  const L = 34, R = 8, T = 10, B = 48, xs = P.map(p => p.x), ys = P.map(p => p.y);
-  const sx = S.x === 'zeit' ? 0.5 : schritt((Math.max(...xs) - Math.min(...xs)) || Math.max(...xs) || 1, W < 560 ? 5 : 6);
+  const L = S.y === 'score' ? 34 : S.y === 'zeit' ? 56 : 60, R = 8, T = 34, B = 48, xs = P.map(p => p.x), ys = P.map(p => p.y);
+  const sx = schritt((Math.max(...xs) - Math.min(...xs)) || Math.max(...xs) || 1, W < 560 ? 5 : 6);
   const x0 = Math.max(0, Math.floor((Math.min(...xs) - sx * 0.4) / sx) * sx), x1 = Math.ceil((Math.max(...xs) + sx * 0.4) / sx) * sx;
-  const y0 = Math.max(0, Math.floor((Math.min(...ys) - 4) / 10) * 10), y1 = Math.min(100, Math.ceil((Math.max(...ys) + 4) / 10) * 10);
+  const sy = S.y === 'zeit' ? 0.5 : schritt((Math.max(...ys) - Math.min(...ys)) || 10, 6), luft = sy * 0.3;
+  const y0 = Math.max(M.dir > 0 ? 0 : -Infinity, Math.floor((Math.min(...ys) - luft) / sy) * sy), y1 = Math.min(S.y === 'score' ? 100 : Infinity, Math.ceil((Math.max(...ys) + luft) / sy) * sy);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => H - B - (y - y0) / (y1 - y0) * (H - T - B);
   const med = a => { const s = [...a].sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   let h = `<rect x="${L}" y="${T}" width="${X(med(xs)) - L}" height="${Math.max(0, Y(med(ys)) - T)}" rx="6" fill="var(--gut)"/>`;
-  for (let y = y0; y <= y1; y += 10) h += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--linie)"/><text class="achse" x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${y}</text>`;
+  for (let y = y0; y <= y1 + sy / 1e3; y += sy) h += `<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--linie)"/><text class="achse" x="${L - 8}" y="${Y(y) + 4}" text-anchor="end">${M.tick(y * M.dir)}</text>`;
   const jede = Math.ceil(((x1 - x0) / sx + 1) / ((W - L) / 72));
   for (let i = 0, x = x0; x <= x1 + sx / 1e3; x = x0 + ++i * sx) if (i % jede === 0) h += `<text class="achse" x="${X(x)}" y="${H - B + 20}" text-anchor="${x >= x1 - sx / 1e3 ? 'end' : 'middle'}">${A.tick(x)}</text>`;
-  h += `<text class="achse" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${A.titel}</text><text class="ecke" x="${L + 10}" y="${T + 21}" data-tipp="Der Score steht senkrecht, von 0 bis 100 Punkten. Je weiter links oben, desto besser.">${A.ecke}</text>`;
+  h += `<text class="achse" x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${A.titel}</text><text class="achse" x="0" y="14">${M.titel()}${M.dir < 0 ? ', kürzer ist oben' : ''}</text><text class="ecke" x="${L + 10}" y="${T + 21}" data-tipp="Je weiter links oben, desto besser.">${M.ecke}</text>`;
   h += `<polyline points="${linie.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}" fill="none" stroke="var(--blau)" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`;
   // Beschriftung: erste freie Position, unschlagbare und das gewählte zuerst, sonst höchstens 10. Der Rest hat den Hover-Text.
   const auf = new Set(linie.map(p => p.id)), rang = p => (p.id === S.wahl) * 2 + auf.has(p.id), boxen = P.map(p => [X(p.x) - 8, Y(p.y) - 8, X(p.x) + 8, Y(p.y) + 8]), texte = {};
-  boxen.push([L, T, L + 185, T + 30]);
-  if (weg.length) { h += `<text class="achse" x="${W - R}" y="${T + 18}" text-anchor="end" text-decoration="underline" data-tipp="Passen nicht ins Diagramm: ${esc(weg.map(p => name(p.b.fahrzeug)).join(', '))}. Du findest sie unten in der Tabelle.">+${weg.length} ${A.mehr} ›</text>`; boxen.push([W - R - 110, T, W, T + 26]); }
+  boxen.push([L, T, L + 195, T + 30]);
+  if (weg.length) { h += `<text class="achse" x="${W - R}" y="${T + 18}" text-anchor="end" text-decoration="underline" data-tipp="Passen nicht ins Diagramm: ${esc(weg.map(p => name(p.b.fahrzeug)).join(', '))}. Du findest sie unten in der Tabelle.">+${weg.length} teurere ›</text>`; boxen.push([W - R - 110, T, W, T + 26]); }
   linie.slice(1).forEach((p, i) => { const q = linie[i], ax = X(q.x), ay = Y(q.y), bx = X(p.x), by = Y(p.y), n = Math.ceil(Math.hypot(bx - ax, by - ay) / 6); for (let j = 1; j < n; j++) { const x = ax + (bx - ax) * j / n, y = ay + (by - ay) * j / n; boxen.push([x - 2, y - 2, x + 2, y + 2]); } });
   const mess = zeichne.c ??= document.createElement('canvas').getContext('2d'); mess.font = '600 14px Barlow, Arial'; let rest = W < 560 ? 0 : 10;
   for (const p of [...P].sort((a, b) => rang(b) - rang(a))) {
@@ -141,14 +155,14 @@ function zeichne() {
       boxen.push(b); if (!rang(p)) rest--; texte[p.id] = `<text x="${b[0] + 2}" y="${b[1] + 13}" ${rang(p) ? 'font-weight="600"' : 'style="fill:var(--leise)"'}>${esc(t)}</text>`; break;
     }
   }
-  h += P.map(p => { const f = auf.has(p.id) ? 'var(--blau)' : 'var(--punkt)', hohl = p.b.unvollstaendig;
-    return `<g class="wagen" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(name(p.b.fahrzeug))}, Score ${z(p.y)}, ${A.text(p.x)}">${p.id === S.wahl ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/>` : ''}<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${auf.has(p.id) ? 8 : 6.5}" fill="${hohl ? 'var(--bg)' : f}" stroke="${hohl ? f : 'var(--bg)'}" stroke-width="2"/><circle class="treffer" cx="${X(p.x)}" cy="${Y(p.y)}" r="15" fill="transparent"/>${texte[p.id] ?? ''}</g>`; }).join('');
-  svg.innerHTML = h;
+  h += P.map(p => { const f = auf.has(p.id) ? 'var(--blau)' : 'var(--punkt)', hohl = !p.voll;
+    return `<g class="wagen" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(name(p.b.fahrzeug))}, ${stand(p.b.fahrzeug)}, ${M.titel()} ${wertText(p)}, ${A.text(p.x)}">${p.id === S.wahl ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/>` : ''}<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${auf.has(p.id) ? 8 : 6.5}" fill="${hohl ? 'var(--bg)' : f}" stroke="${hohl ? f : 'var(--bg)'}" stroke-width="2"/><circle class="treffer" cx="${X(p.x)}" cy="${Y(p.y)}" r="15" fill="transparent"/>${texte[p.id] ?? ''}</g>`; }).join('');
+  svg.innerHTML = h; $('legende-fehlt').hidden = P.every(p => p.voll);
 }
 
 function beste() {
   const A = ACHSEN[S.x];
-  $('beste').innerHTML = linie.map(p => `<li class="${p.id === S.wahl ? 'an' : ''}"><button type="button" data-id="${esc(p.id)}"><span>${esc(name(p.b.fahrzeug))}</span><b>${z(p.y)}</b><small>${A.text(p.x)}<u style="--w:${p.y}%"></u></small></button></li>`).join('');
+  $('beste').innerHTML = linie.map(p => `<li class="${p.id === S.wahl ? 'an' : ''}"><button type="button" data-id="${esc(p.id)}"><span>${esc(name(p.b.fahrzeug))}</span><b>${wertText(p)}</b><small>${esc(stand(p.b.fahrzeug))}<span>${A.text(p.x)}</span></small><u style="--w:${Math.max(3, Math.min(100, MASSE[S.y].balken(p.y * MASSE[S.y].dir)))}%"></u></button></li>`).join('');
 }
 
 function tabelle() {
@@ -157,12 +171,12 @@ function tabelle() {
   $('rang').tHead.innerHTML = `<tr><th></th><th><button type="button" disabled>Auto</button></th>${SPALTEN.map(s => `<th ${s.id === sp.id ? `aria-sort="${sortiert.ab ? 'descending' : 'ascending'}"` : ''}><button type="button" data-sort="${s.id}" data-tipp="${esc(s.tipp)} Klick sortiert.">${s.name}${s.id === sp.id ? (sortiert.ab ? ' ↓' : ' ↑') : ''}</button></th>`).join('')}</tr>`;
   const i0 = liste.findIndex(b => b.fahrzeug.id === S.wahl);
   $('rang').tBodies[0].innerHTML = liste.map((b, i) => ({ b, i })).filter(({ i }) => alleZeilen || i < KURZ || i === i0).map(({ b, i }) => { const v = b.fahrzeug, id = v.id;
-    return `<tr data-id="${esc(id)}" class="${id === S.wahl ? 'an' : ''}"><td>${i + 1}</td><td><button type="button" class="${auf.has(id) ? 'auf' : ''}" data-tipp="${auf.has(id) ? 'Unschlagbar. ' : b.unvollstaendig ? 'Daten fehlen, der Score ist nur grob vergleichbar. ' : ''}${v.bestellbar === false ? 'Zurzeit nicht bestellbar. ' : ''}Klick zeigt die Einzelwertung.">${esc(name(v))}${b.unvollstaendig ? '&nbsp;*' : ''}</button></td><td><b>${z(b.score)}</b></td><td>${z(b.kosten100, 2)}</td><td>${z(kaufpreis(v, S.k.kosten))} €</td>${b.kategorien.map(x => `<td class="k" style="--w:${x ?? 0}%">${z(x)}</td>`).join('')}</tr>`; }).join('');
+    return `<tr data-id="${esc(id)}" class="${id === S.wahl ? 'an' : ''}"><td>${i + 1}</td><td><button type="button" class="${auf.has(id) ? 'auf' : ''}" data-tipp="${auf.has(id) ? 'Unschlagbar. ' : b.unvollstaendig ? 'Daten fehlen, der Score ist nur grob vergleichbar. ' : ''}${v.bestellbar === false ? 'Zurzeit nicht bestellbar. ' : ''}Klick zeigt die Einzelwertung.">${esc(name(v))}${b.unvollstaendig ? '&nbsp;*' : ''}<small>${esc(stand(v))}</small></button></td><td><b>${z(b.score)}</b></td><td>${z(b.kosten100, 2)}</td><td>${z(kaufpreis(v, S.k.kosten))} €</td>${b.kategorien.map(x => `<td class="k" style="--w:${x ?? 0}%">${z(x)}</td>`).join('')}</tr>`; }).join('');
   $('mehr').hidden = liste.length <= KURZ; $('mehr').textContent = alleZeilen ? `Nur die ersten ${KURZ} zeigen` : `Alle ${liste.length} Autos zeigen`;
 }
 
 const ART = { hersteller: 'Hersteller', euroncap: 'Euro NCAP', sekundaer: 'Presse, Portal oder Wikipedia', evdb: 'evdb, freie Datenbank' };
-const feldname = f => FELDER[f]?.[0] ?? { waermepumpe: 'Wärmepumpe', ncap: 'Euro NCAP' }[f] ?? f;
+const feldname = f => FELDER[f]?.[0] ?? { waermepumpe: 'Wärmepumpe', ncap: 'Euro NCAP', version: 'Version' }[f] ?? f;
 function herkunft(v) {
   if (!v.quellen?.length) return '';
   const l = v.quellen.map(q => `<li><a href="${/^https?:/.test(q.url) ? esc(q.url) : '#'}" target="_blank" rel="noopener">${esc(new URL(q.url).hostname.replace(/^www\./, ''))}</a>, ${ART[q.art] ?? esc(q.art)}, ${esc(datum(q.abgerufen))}: ${esc(q.felder.map(feldname).join(', '))}</li>`).join('');
@@ -172,10 +186,10 @@ function herkunft(v) {
 function detail() {
   const b = erg.find(x => x.fahrzeug.id === S.wahl); if (!b) { $('detail').innerHTML = ''; return; }
   const v = b.fahrzeug, k = S.k.kosten, A = ACHSEN[S.x], p = punktListe().find(q => q.id === S.wahl), auf = linie.some(q => q.id === S.wahl), bonus = bonusVon(v, k);
-  const besser = p && !auf && !b.unvollstaendig ? linie.filter(q => q.x <= p.x && q.y >= p.y).pop() : null;
+  const besser = p && !auf && p.voll ? linie.filter(q => q.x <= p.x && q.y >= p.y).pop() : null;
   const summe = Object.values(b.anteile).reduce((s, x) => s + (x ?? 0), 0) || 1;
   const preisText = `Listenpreis ${z(v.preis_eur)} €` + (bonus ? `, minus ${z(bonus)} € Bonus von ${v.marke}, gültig bis ${datum(v.bonus_bis)}` : v.bonus_eur && k.bonus ? `. Der Bonus von ${v.marke} ist am ${datum(v.bonus_bis)} ausgelaufen` : '') + (k.foerderung ? `, minus ${z(k.foerderung)} € Förderung` : '') + '. Ohne Überführung.';
-  $('detail').innerHTML = `<div class="innen"><div class="kopf"><div><h2>${esc(name(v))}</h2><p style="margin-top:6px">${b.unvollstaendig ? 'Hier fehlen Daten. Der Score beruht nur auf den übrigen Aufgaben.' : auf ? 'Unschlagbar bei dieser Einstellung.' : besser ? `Besser ist <b>${esc(name(besser.b.fahrzeug))}</b>: Score ${z(besser.y)} bei ${A.text(besser.x)}.` : ''}</p></div>
+  $('detail').innerHTML = `<div class="innen"><div class="kopf"><div><h2>${esc(name(v))}</h2>${v.version ? `<p style="margin-top:6px"><b data-tipp="${esc(STANDTIPP)}" class="stand">${esc(stand(v))}</b> ${esc(v.version.hinweis ?? '')}</p>` : ''}<p style="margin-top:6px">${p && !p.voll ? 'Hier fehlen Daten. Der Score beruht nur auf den übrigen Aufgaben.' : auf ? 'Unschlagbar bei dieser Einstellung.' : besser ? `Besser ist <b>${esc(name(besser.b.fahrzeug))}</b>: ${S.y === 'score' ? 'Score ' : ''}${wertText(besser)} bei ${A.text(besser.x)}.` : ''}</p></div>
   <div class="zahlen"><div data-tipp="Gewichteter Mittelwert der neun Aufgaben, 0 bis 100 Punkte."><b>${z(b.score)}</b><span>Score</span></div><div data-tipp="Kaufpreis, Strom, Versicherung und Wartung zusammen. Aufteilung siehe unten."><b>${b.kosten100 === null ? '–' : euro(b.kosten100)}</b><span>pro 100 km</span></div><div data-tipp="${esc(preisText)}"><b>${z(kaufpreis(v, k))} €</b><span>${bonus || k.foerderung ? `statt ${z(v.preis_eur)} €` : 'Kaufpreis'}</span></div></div></div>
   <div class="kats">${KATEGORIEN.map((kat, i) => `<div><h3><span>${kat}</span><span>${z(b.kategorien[i])}</span></h3>${b.aufgaben.filter(a => a.kat === i).map(a => { const t = AUFGABEN.find(x => x.id === a.id).regel + (a.kwh100 ? ` Verbrauch hier ${z(a.kwh100, 1)} kWh/100 km.` : '') + (a.aktiv ? '' : ' Zählt zurzeit nicht mit.');
     return `<div class="balken ${a.aktiv ? '' : 'aus'}" data-tipp="${esc(t)}"><div><span>${a.name}${hilfe(t)}</span><b>${z(a.punkte)}</b></div><i style="--w:${a.punkte ?? 0}%"></i><small>${esc(a.info)}</small></div>`; }).join('')}</div>`).join('')}</div>
@@ -200,7 +214,7 @@ function tipps() {
   const inhalt = e => {
     if (!e.classList.contains('wagen')) return esc(e.dataset.tipp);
     const p = punktListe().find(q => q.id === e.dataset.id); if (!p) return '';
-    return `<b>${esc(name(p.b.fahrzeug))}</b>Score ${z(p.y)}, ${euro(p.b.kosten100)} pro 100 km<br>${z(kaufpreis(p.b.fahrzeug, S.k.kosten))} €, 800 km in ${zeit(p.b.aufgaben[0].stunden)}${p.b.unvollstaendig ? '<br>Daten fehlen' : ''}`;
+    return `<b>${esc(name(p.b.fahrzeug))}</b>${esc(stand(p.b.fahrzeug))}<br>Score ${z(p.b.score)}, ${euro(p.b.kosten100)} pro 100 km<br>${z(kaufpreis(p.b.fahrzeug, S.k.kosten))} €, 800 km in ${zeit(aufgabe(p.b, 'urlaub').stunden)}${p.b.unvollstaendig ? '<br>Daten fehlen' : ''}`;
   };
   const zeig = e => { zu = e; const t = inhalt(e); if (!t) return weg(); tipp.innerHTML = t; tipp.hidden = false;
     const r = (e.querySelector?.('.treffer') ?? e).getBoundingClientRect(), b = tipp.offsetWidth, h = tipp.offsetHeight, u = r.top - h - 8;
@@ -238,6 +252,8 @@ function ereignisse() {
   $('reset').onclick = () => { const { wahl, ohne } = S; S = { ...anfang(), wahl, ohne }; neu(); };
   $('marken').onchange = e => { const m = e.target.value; S.ohne = e.target.checked ? S.ohne.filter(x => x !== m) : [...S.ohne, m]; rechne(); };
   $('xachse').onchange = e => { S.x = e.target.value; rechne(); };
+  $('yachse').onchange = e => { S.y = e.target.value; neu(); };
+  $('diagrammtempo').onchange = e => { S.k.tempo[MASSE[S.y].tempo] = +e.target.value; neu(); };
   $('beste').onclick = e => { const t = e.target.closest('button'); if (t) waehle(t.dataset.id); };
   $('mehr').onclick = () => { alleZeilen = !alleZeilen; tabelle(); };
   $('rang').onclick = e => {
@@ -255,7 +271,7 @@ function ereignisse() {
       autos = l; S.ohne = []; zeigeMarken(); rechne(); $('meldung').textContent = `${l.length} Fahrzeuge übernommen.`;
     } catch (e) { $('meldung').textContent = 'Nicht lesbar: ' + e.message; }
   };
-  addEventListener('claude:export', e => e.detail.setRows('#rang', erg.map((b, i) => ({ Rang: i + 1, Auto: name(b.fahrzeug), ...Object.fromEntries(SPALTEN.map(s => [s.name, z(s.wert(b), s.id === 'kosten' ? 2 : 0)])), Unschlagbar: linie.some(p => p.id === b.fahrzeug.id) ? 'ja' : '' }))));
+  addEventListener('claude:export', e => e.detail.setRows('#rang', erg.map((b, i) => ({ Rang: i + 1, Auto: name(b.fahrzeug), Version: stand(b.fahrzeug), ...Object.fromEntries(SPALTEN.map(s => [s.name, z(s.wert(b), s.id === 'kosten' ? 2 : 0)])), Unschlagbar: linie.some(p => p.id === b.fahrzeug.id) ? 'ja' : '' }))));
 }
 
 async function start(d) {

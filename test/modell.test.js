@@ -60,7 +60,9 @@ test('Prüfung: Testdaten gültig, echte Daten brauchen Quellen', () => {
   assert.ok(pruefe({ ...v, testdaten: false }).some(x => x.includes('Quelle')));
   assert.ok(pruefe({ ...v, wltp_km: 900 }).length); assert.ok(pruefe({ ...v, preis_eur: '34900' }).length);
   const felder = Object.keys(v).filter(x => !['id', 'marke', 'modell', 'variante', 'testdaten', 'bestellbar'].includes(x));
-  assert.deepEqual(pruefe({ ...v, testdaten: false, quellen: [{ url: 'https://example.com', art: 'hersteller', abgerufen: '2026-12-22', felder }] }), []);
+  const quellen = [{ url: 'https://example.com', art: 'hersteller', abgerufen: '2026-12-22', felder: [...felder, 'version'] }], gut = { ...v, testdaten: false, quellen, version: { name: 'Facelift', seit: '2026-03' } };
+  assert.deepEqual(pruefe(gut), []); assert.deepEqual(pruefe({ ...gut, version: { name: 'Facelift', seit: '2026' } }), []);
+  for (const version of [undefined, { name: 'Facelift' }, { name: 'Facelift', seit: '2026-13' }, { seit: '2026' }]) assert.ok(pruefe({ ...gut, version }).some(x => x.includes('version')));
 });
 test('Echte Daten: gültig, mit Quelle und aktuell aus data/fahrzeuge.js gebaut', async () => {
   for (const x of echt) assert.deepEqual(pruefe(x), [], x.id);
@@ -83,4 +85,8 @@ test('Herstellerbonus: abschaltbar, läuft ab und zählt getrennt von der Förde
 test('Restwert richtet sich nach dem Preis mit Bonus, sonst würde ein hoher Nachlass doppelt helfen', () => {
   const w = { ...v, bonus_eur: 10000, bonus_bis: '2026-12-31' }, k = { ...STANDARD.kosten, modus: 'verkauf', jahre: 5 };
   assert.ok(Math.abs(fixkostenProKm(w, k).kauf - (v.preis_eur - 10000) * (1 - k.restwert / 100) / (5 * k.kmJahr)) < 1e-9);
+});
+test('Reichweite am Stück: Zahl für das Diagramm, leer wenn das Auto das Tempo nicht schafft', () => {
+  const weit = x => bewerte(x).aufgaben.find(a => a.id === 'vollgas').reichweite;
+  assert.ok(weit({ ...v, vmax_kmh: 200 }) > 100); assert.equal(weit({ ...v, vmax_kmh: 150 }), null);
 });

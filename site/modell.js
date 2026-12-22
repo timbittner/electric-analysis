@@ -83,7 +83,7 @@ export const AUFGABEN = [
     rechne(v, k) {
       const t = k.tempo.vollgas, wh = verbrauch(v, Math.min(t, v.vmax_kmh)), km = 900 * v.batterie_netto_kwh / wh, ko = v.vmax_kmh < t;
       const kwh = wh * 0.2;
-      return { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * v.batterie_netto_kwh), punkte: ko ? 0 : punkte(km, 120, 400), info: ko ? `K.-o.: Vmax ${v.vmax_kmh} km/h` : `${Math.round(km)} km am Stück` };
+      return { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * v.batterie_netto_kwh), reichweite: ko ? null : km, punkte: ko ? 0 : punkte(km, 120, 400), info: ko ? `K.-o.: Vmax ${v.vmax_kmh} km/h` : `${Math.round(km)} km am Stück` };
     } },
   { id: 'winter', kat: 1, name: 'Winterpendeln', km: 50, regel: 'Arbeitstage zu 50 km bei 0 °C ohne Nachladen, 0 Punkte bei 1 Tag, 100 bei 10 Tagen.',
     rechne(v) {
@@ -148,7 +148,7 @@ export function bewerte(v, k = STANDARD) {
   const aufgaben = AUFGABEN.map(a => {
     const e = a.rechne(v, k), aktiv = !k.aus.includes(a.id) && k.aufgaben[a.id] > 0;
     const strom100 = a.km ? stromkosten(e.kwh, e.kwhUnterwegs, k.kosten) / a.km * 100 : null;
-    return { id: a.id, kat: a.kat, name: a.name, km: a.km, aktiv, gewicht: aktiv ? k.aufgaben[a.id] : 0, punkte: e.punkte, info: e.info, stunden: e.stunden ?? null,
+    return { id: a.id, kat: a.kat, name: a.name, km: a.km, aktiv, gewicht: aktiv ? k.aufgaben[a.id] : 0, punkte: e.punkte, info: e.info, stunden: e.stunden ?? null, reichweite: e.reichweite ?? null,
       strom100, kosten100: a.km ? strom100 + fixSumme * 100 : null, kwh100: a.km ? e.kwh / a.km * 100 : null };
   });
   const mittel = (liste, wert) => { const g = liste.reduce((s, a) => s + a.gewicht, 0); return g ? liste.reduce((s, a) => s + a.gewicht * wert(a), 0) / g : null; };
@@ -198,6 +198,7 @@ export function pruefe(v) {
   if (v.bonus_eur && !/^\d{4}-\d{2}-\d{2}$/.test(v.bonus_bis ?? '')) f.push('bonus_bis (Ende der Aktion, JJJJ-MM-TT) fehlt');
   if (v.bonus_eur >= v.preis_eur) f.push('bonus_eur ist höher als der Preis');
   if (!v.testdaten) {
+    if (!v.version?.name || !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v.version.seit ?? '')) f.push('version braucht name und seit (JJJJ oder JJJJ-MM)');
     const belegt = new Set();
     for (const q of v.quellen ?? []) {
       if (!/^https?:\/\//.test(q.url ?? '')) f.push('Quelle ohne URL');
@@ -205,7 +206,7 @@ export function pruefe(v) {
       if (!['hersteller', 'euroncap', 'sekundaer', 'evdb'].includes(q.art)) f.push('Quelle ohne art (hersteller, euroncap, sekundaer, evdb)');
       for (const x of q.felder ?? []) belegt.add(x);
     }
-    for (const x of [...Object.keys(FELDER), 'waermepumpe', 'ncap']) if (v[x] !== null && v[x] !== undefined && !belegt.has(x) && !(v.geschaetzt ?? []).includes(x)) f.push(`${x} hat weder Quelle noch die Markierung "geschaetzt"`);
+    for (const x of [...Object.keys(FELDER), 'waermepumpe', 'ncap', 'version']) if (v[x] !== null && v[x] !== undefined && !belegt.has(x) && !(v.geschaetzt ?? []).includes(x)) f.push(`${x} hat weder Quelle noch die Markierung "geschaetzt"`);
   }
   return f;
 }
