@@ -23,6 +23,15 @@ jobs:
       # Optional: Text aus dem Secret IMPRESSUM auf die Seite schreiben, damit die Anschrift nicht im Repo steht
       - if: env.IMPRESSUM != ''
         run: printf '%s\n' "$IMPRESSUM" > site/impressum.txt
+      # Browser behalten Dateien bis zu 10 Minuten. Mit der Version in der Adresse mischen sich alte und neue nicht.
+      - name: Version an die Dateien hängen
+        run: |
+          v=${GITHUB_SHA::7}
+          sed -i "s/src=\"app.js\"/src=\"app.js?v=$v\"/" site/index.html
+          sed -i "s#'./modell.js'#'./modell.js?v=$v'#; s#fetch('fahrzeuge.json')#fetch('fahrzeuge.json?v=$v')#" site/app.js
+          grep -q "app.js?v=$v" site/index.html
+          grep -q "modell.js?v=$v" site/app.js
+          grep -q "fahrzeuge.json?v=$v" site/app.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
