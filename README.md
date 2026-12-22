@@ -2,7 +2,7 @@
 
 Vergleicht Elektroautos für den deutschen Markt nach dem Prinzip von Artificial Analysis: ein Score aus normierten Fahraufgaben gegen die Kosten derselben Aufgaben, mit Pareto-Linie.
 
-Stand v0.2 vom 22.12.2026: 89 Neuwagen-Varianten von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
+Stand v0.3 vom 22.12.2026: 89 Neuwagen-Varianten von BMW, BYD, Hyundai, Mercedes, Tesla und VW, mit Quelle je Wert.
 
 ## Starten
 
@@ -33,6 +33,7 @@ Eine Aufgabe ändern oder ergänzen: Eintrag in `AUFGABEN` und Gewicht in `STAND
 Eine Zeile ist eine Kombination aus Modell, Batterie und Antrieb, jeweils in der günstigsten Ausstattung. Pflichtfelder und Grenzen stehen in `FELDER` in `site/modell.js`. Regeln:
 
 - `preis_eur` ist der deutsche Listenpreis inklusive MwSt., ohne Überführung, Boni und Förderung.
+- `bonus` am Modell ist der allgemeine Nachlass des Herstellers je Variante, ohne staatliche Förderung. Ende und Quelle stehen in `BONUS`. Nach dem Enddatum rechnet die Seite wieder mit dem Listenpreis.
 - `batterie_netto_kwh` ist die nutzbare Kapazität. Nennt der Hersteller nur eine Nennkapazität, kommt das Feld in `schaetz`.
 - `wltp_km` ist der höchste Wert der Variante.
 - Jeder Wert braucht eine Quelle oder steht in `schaetz`. Unbekannte optionale Werte (`isofix`, `anhaengelast_kg`, `laenge_mm`, `wendekreis_m`, `ncap`) bleiben `null`. Solche Fahrzeuge zählen nicht für die Pareto-Linie, solange die Aufgabe aktiv ist.
@@ -42,6 +43,8 @@ Seiten, die automatisches Sammeln ausschließen (autobild.de, ev-database.org, t
 
 ## Bekannte Schwächen der Daten
 
+- Herstellerboni gibt es nur für VW (offizielle Tabelle) und BYD (Konfigurator). Für BMW, Hyundai, Mercedes und Tesla war am 22.12.2026 kein allgemeiner Kaufbonus zu finden. Händlerrabatte fehlen, das bevorzugt VW und BYD.
+- Beim Bonus des Seal widersprechen sich BYDs Konfigurator (10.000 bis 11.000 €) und ein Händler (9.000 bis 10.000 €). Es gilt der Konfigurator.
 - Tesla und Mercedes haben nur Sekundärquellen. Mehrere davon wurden über Suchtreffer gelesen, nicht über die Seite selbst.
 - Ladezeiten von Tesla und den kleineren Mercedes-Batterien sind Schätzwerte.
 - Der Euro-NCAP-Wert des ID.3 Neo stammt vom ID.3, der des ID. Tiguan vom ID.4. Beide sind als geschätzt markiert.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, punkte } from '../site/modell.js';
+import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte } from '../site/modell.js';
 const alle = JSON.parse(readFileSync(new URL('./testfahrzeuge.json', import.meta.url)));
 const echt = JSON.parse(readFileSync(new URL('../site/fahrzeuge.json', import.meta.url)));
 const v = alle.find(x => x.id === 'test-kompakt-58'), konf = f => { const k = structuredClone(STANDARD); f(k); return k; };
@@ -72,4 +72,15 @@ test('Euro NCAP: beide Verfahren werden gelesen, falsche Form wird gemeldet', ()
   const neu = bewerte({ ...v, ncap: { jahr: 2026, protokoll: 2026, werte: [73, 83, 86, 95] } }).aufgaben.find(a => a.id === 'ncap');
   assert.ok(Math.abs(neu.punkte - (84.25 - 50) / 45 * 100) < 1e-9); assert.match(neu.info, /neues Verfahren/);
   assert.ok(pruefe({ ...v, ncap: { jahr: 2025, erwachsene: 80 } }).length);
+});
+test('Herstellerbonus: abschaltbar, läuft ab und zählt getrennt von der Förderung', () => {
+  const w = { ...v, bonus_eur: 5000, bonus_bis: '2026-12-31' }, k = STANDARD.kosten;
+  assert.equal(kaufpreis(w, k), v.preis_eur - 5000); assert.equal(kaufpreis(w, { ...k, bonus: false }), v.preis_eur);
+  assert.equal(kaufpreis(w, { ...k, heute: '2026-12-31' }), v.preis_eur - 5000); assert.equal(kaufpreis(w, { ...k, heute: '2027-01-01' }), v.preis_eur);
+  assert.equal(kaufpreis(w, { ...k, foerderung: 6000 }), v.preis_eur - 11000);
+  assert.ok(pruefe({ ...w, bonus_bis: undefined }).length); assert.ok(bewerte(w).kosten100 < bewerte(v).kosten100);
+});
+test('Restwert richtet sich nach dem Preis mit Bonus, sonst würde ein hoher Nachlass doppelt helfen', () => {
+  const w = { ...v, bonus_eur: 10000, bonus_bis: '2026-12-31' }, k = { ...STANDARD.kosten, modus: 'verkauf', jahre: 5 };
+  assert.ok(Math.abs(fixkostenProKm(w, k).kauf - (v.preis_eur - 10000) * (1 - k.restwert / 100) / (5 * k.kmJahr)) < 1e-9);
 });

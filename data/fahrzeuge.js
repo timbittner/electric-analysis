@@ -9,6 +9,15 @@
 // `wltp_km` ist der höchste Wert, den der Hersteller für die Variante nennt (kleine Räder, kaum Extras).
 // Ohne `stirnflaeche_m2` rechnet das Skript 0,85 x Breite x Höhe und markiert den Wert als geschätzt.
 
+// Nachlass des Herstellers je Variante, ohne staatliche Förderung. Quelle und Ende der Aktion gelten je Marke.
+// BYD wirbt mit Barpreisen, in denen zusätzlich 6.000 € Höchstförderung stecken. Hier steht nur BYDs eigener Anteil.
+// Die BYD-Werte stehen im Konfigurator (Feld saleDiscount). Händler und Presse nennen für einzelne Modelle andere Beträge.
+// Für BMW, Hyundai, Mercedes und Tesla war am 22.12.2026 kein allgemeiner Kaufbonus zu finden (Leasing und Zinsaktionen zählen nicht).
+export const BONUS = {
+  BYD: { bis: '2026-12-31', quelle: basis => basis.replace('byd-', 'k-') },
+  VW: { bis: '2026-12-31', quelle: () => 'vw-bonus' },
+};
+
 export const ABGERUFEN = '2026-12-22';
 
 const N = 'https://newsroom.bmwgroup.com/global/de/', B = 'https://www.bmw.de/de/neufahrzeuge/', H = 'https://www.hyundai.com/de/de/preislisten/', HN = 'https://www.hyundai.news/de/';
@@ -37,6 +46,7 @@ export const QUELLEN = {
   'cw-ioniq3': s('https://www.carwow.de/hyundai/ioniq-3/technische-daten'), 'adac-kona': s(AD + 'hyundai/kona/2generation/350838/'), 'adac-ioniq5n': s(AD + 'hyundai/ioniq-5/1generation-facelift/331077/'),
   'adac-ioniq6': s(AD + 'hyundai/ioniq-6/1generation-facelift/348389/'), 'adac-ioniq9': s(AD + 'hyundai/ioniq-9/1generation/337751/'),
   // VW
+  'vw-bonus': h('https://www.volkswagen.de/de/angebote-und-produkte/aktuelle-angebote.html/__layer/layers/angebote-und-produkte/aktuelle_angebote/id--kaufpraemie-tabelle-q4-2026/master1/master.layer'),
   'vw-polo': V('id-polo'), 'vw-cross': V('id-cross'), 'vw-id3': V('der-neue-id3-neo'), 'vw-tiguan': V('id-tiguan'), 'vw-id7': V('id7'), 'vw-id7t': V('id-7-tourer'),
   'vwn-polo': h('https://www.volkswagen-newsroom.com/de/der-neue-id-polo-international-media-drive-20668/exterieur-design-und-dimensionen-20673'), 'vwn-tiguan': h('https://www.volkswagen-newsroom.com/de/volkswagen-id-tiguan-ki-optimierte-faktenversion-20806'),
   'eadb-polo': s('https://elektroautodatenbank.com/auto/volkswagen-id-polo-life-155-kw'), 'em-cross': s('https://www.europe-mobile.de/blog-reimport-ratgeber/vw-id-cross-2026-preis-reichweite-marktstart'),
@@ -89,17 +99,17 @@ export const MODELLE = [
   { marke: 'BMW', modell: 'iX5', basis: 'bmw-x5-blatt', masse: [4994, 2000, 1748], kofferraum_l: 655, cw: 0.28, stirnflaeche_m2: 2.98, wendekreis_m: 12.8, isofix: 2, waermepumpe: true, ncap: null, schaetz: 'isofix waermepumpe', varianten: [
     ['60 xDrive', 102800, 141.2, 850, 210, 4.6, 22, 2700, { von: { preis_eur: 'adac-ix5' } }] ] },
   // ---------- BYD. Broschüren nennen eine Kapazität ohne "netto", daher geschätzt ----------
-  { marke: 'BYD', modell: 'Dolphin Surf', basis: 'byd-surf', masse: [3990, 1720, 1590], kofferraum_l: 308, cw: 0.3, wendekreis_m: 9.9, sitze: 4, isofix: 3, waermepumpe: false, ncap: 'surf', von: { preis_eur: 'k-surf' }, schaetz: 'cw batterie_netto_kwh anhaengelast_kg waermepumpe', varianten: [
+  { marke: 'BYD', modell: 'Dolphin Surf', bonus: [3500, 5000, 7500], basis: 'byd-surf', masse: [3990, 1720, 1590], kofferraum_l: 308, cw: 0.3, wendekreis_m: 9.9, sitze: 4, isofix: 3, waermepumpe: false, ncap: 'surf', von: { preis_eur: 'k-surf' }, schaetz: 'cw batterie_netto_kwh anhaengelast_kg waermepumpe', varianten: [
     ['Active 30 kWh', 23490, 30, 220, 150, 11.1, 29, 0], ['Boost 43 kWh', 27490, 43.2, 322, 150, 12.1, 31, 0], ['Comfort 43 kWh', 31490, 43.2, 310, 150, 9.1, 31, 0] ] },
-  { marke: 'BYD', modell: 'Atto 2', basis: 'byd-atto2', masse: [4310, 1830, 1675], kofferraum_l: 450, cw: 0.3, wendekreis_m: 10.5, isofix: 2, waermepumpe: true, ncap: null, von: { preis_eur: 'k-atto2', cw: 'evdb' }, schaetz: 'batterie_netto_kwh', varianten: [
+  { marke: 'BYD', modell: 'Atto 2', bonus: [10000], basis: 'byd-atto2', masse: [4310, 1830, 1675], kofferraum_l: 450, cw: 0.3, wendekreis_m: 10.5, isofix: 2, waermepumpe: true, ncap: null, von: { preis_eur: 'k-atto2', cw: 'evdb' }, schaetz: 'batterie_netto_kwh', varianten: [
     ['Comfort 65 kWh', 41990, 64.8, 430, 160, 7.9, 25, 750] ] },
-  { marke: 'BYD', modell: 'Dolphin', basis: 'byd-dolphin', masse: [4290, 1770, 1570], kofferraum_l: 345, cw: 0.28, wendekreis_m: 10.5, isofix: 3, waermepumpe: true, ncap: 'dolphin', von: { preis_eur: 'k-dolphin', dc_10_80_min: 'k-dolphin', cw: 'evdb' }, schaetz: 'batterie_netto_kwh anhaengelast_kg', varianten: [
+  { marke: 'BYD', modell: 'Dolphin', bonus: [6750], basis: 'byd-dolphin', masse: [4290, 1770, 1570], kofferraum_l: 345, cw: 0.28, wendekreis_m: 10.5, isofix: 3, waermepumpe: true, ncap: 'dolphin', von: { preis_eur: 'k-dolphin', dc_10_80_min: 'k-dolphin', cw: 'evdb' }, schaetz: 'batterie_netto_kwh anhaengelast_kg', varianten: [
     ['Comfort 60 kWh', 33990, 60.4, 427, 160, 7.0, 36, 0] ] },
-  { marke: 'BYD', modell: 'Atto 3 Evo', basis: 'byd-atto3', masse: [4455, 1875, 1615], kofferraum_l: 490, cw: 0.29, wendekreis_m: 10.8, isofix: 3, waermepumpe: true, ncap: null, von: { preis_eur: 'k-atto3' }, schaetz: 'cw batterie_netto_kwh', varianten: [
+  { marke: 'BYD', modell: 'Atto 3 Evo', bonus: [9000, 12000], basis: 'byd-atto3', masse: [4455, 1875, 1615], kofferraum_l: 490, cw: 0.29, wendekreis_m: 10.8, isofix: 3, waermepumpe: true, ncap: null, von: { preis_eur: 'k-atto3' }, schaetz: 'cw batterie_netto_kwh', varianten: [
     ['Design 75 kWh', 44990, 74.8, 510, 180, 5.5, 25, 1500], ['Excellence AWD', 50990, 74.8, 470, 200, 3.9, 25, 1500] ] },
-  { marke: 'BYD', modell: 'Seal', basis: 'byd-seal', masse: [4800, 1875, 1460], kofferraum_l: 485, cw: 0.219, wendekreis_m: 11.4, isofix: 3, waermepumpe: true, ncap: 'seal', von: { preis_eur: 'k-seal' }, schaetz: 'batterie_netto_kwh', varianten: [
+  { marke: 'BYD', modell: 'Seal', bonus: [11000, 10000, 11000], basis: 'byd-seal', masse: [4800, 1875, 1460], kofferraum_l: 485, cw: 0.219, wendekreis_m: 11.4, isofix: 3, waermepumpe: true, ncap: 'seal', von: { preis_eur: 'k-seal' }, schaetz: 'batterie_netto_kwh', varianten: [
     ['Comfort 61 kWh', 47990, 61.4, 460, 220, 7.5, 37, 750], ['Design 83 kWh', 49990, 82.5, 570, 180, 5.9, 37, 1500, { schaetz: 'anhaengelast_kg' }], ['Excellence AWD', 53990, 82.5, 520, 180, 3.8, 37, 1500] ] },
-  { marke: 'BYD', modell: 'Sealion 7', basis: 'byd-sealion7', masse: [4830, 1925, 1620], kofferraum_l: 520, cw: 0.258, wendekreis_m: 11.7, isofix: 3, waermepumpe: true, ncap: 'sealion7', von: { preis_eur: 'k-sealion7', cw: 'evdb' }, schaetz: 'batterie_netto_kwh', varianten: [
+  { marke: 'BYD', modell: 'Sealion 7', bonus: [9000, 10000, 13000], basis: 'byd-sealion7', masse: [4830, 1925, 1620], kofferraum_l: 520, cw: 0.258, wendekreis_m: 11.7, isofix: 3, waermepumpe: true, ncap: 'sealion7', von: { preis_eur: 'k-sealion7', cw: 'evdb' }, schaetz: 'batterie_netto_kwh', varianten: [
     ['Comfort 83 kWh', 49990, 82.5, 482, 215, 6.7, 32, 750], ['Design AWD', 55990, 82.5, 456, 215, 4.5, 32, 1500], ['Excellence AWD', 60990, 91.3, 502, 215, 4.5, 24, 1500] ] },
   // ---------- Hyundai. Preislisten nennen Nennkapazität, netto daher aus evdb oder geschätzt ----------
   { marke: 'Hyundai', modell: 'Inster', basis: 'hy-inster', masse: [3825, 1610, 1575], kofferraum_l: 280, cw: 0.309, wendekreis_m: 10.9, sitze: 4, isofix: 2, waermepumpe: false, ncap: 'inster', von: { cw: 'hn-inster', batterie_netto_kwh: 'evdb' }, schaetz: 'wendekreis_m', varianten: [
@@ -136,16 +146,16 @@ export const MODELLE = [
   { marke: 'Tesla', modell: 'Model Y', basis: 'adac-my', masse: [4797, 1920, 1624], kofferraum_l: 854, cw: 0.23, wendekreis_m: 12.1, isofix: 2, waermepumpe: true, ncap: 'my', von: { preis_eur: 'lkc-tesla', wltp_km: 'lkc-tesla', beschleunigung_0_100_s: 'lkc-tesla', vmax_kmh: 'lkc-tesla', kofferraum_l: 'wp-my', cw: 'wp-my', waermepumpe: 'wp-my' }, schaetz: 'isofix dc_10_80_min', varianten: [
     ['RWD', 39990, 60, 534, 201, 7.2, 30, 1600, { von: { batterie_netto_kwh: 'lkc-tesla' } }], ['Premium RWD', 50990, 75, 622, 201, 5.9, 27, 1600], ['Premium AWD', 53990, 75, 622, 201, 4.8, 27, 1600, { schaetz: 'wltp_km' }], ['Performance', 62990, 75, 580, 250, 3.5, 27, 1600, { schaetz: 'batterie_netto_kwh' }] ] },
   // ---------- VW. Wärmepumpe kostet Aufpreis ----------
-  { marke: 'VW', modell: 'ID. Polo', basis: 'vw-polo', masse: [4053, 1816, 1530], kofferraum_l: 441, cw: 0.264, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'polo', von: { cw: 'vwn-polo' }, schaetz: 'isofix', varianten: [
+  { marke: 'VW', modell: 'ID. Polo', bonus: [0, 1500, 1500], basis: 'vw-polo', masse: [4053, 1816, 1530], kofferraum_l: 441, cw: 0.264, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'polo', von: { cw: 'vwn-polo' }, schaetz: 'isofix', varianten: [
     ['Trend 37 kWh', 24995, 37, 334, 160, 10.6, 23, 750, { bestellbar: false }], ['Life 37 kWh', 29195, 37, 331, 160, 9.5, 23, 750], ['Life 52 kWh', 33795, 52, 454, 160, 7.1, 24, 1200, { von: { preis_eur: 'eadb-polo' } }] ] },
-  { marke: 'VW', modell: 'ID. Cross', basis: 'vw-cross', masse: [4153, 1794, 1581], kofferraum_l: 475, cw: 0.28, wendekreis_m: 10.8, isofix: 2, waermepumpe: false, ncap: 'cross', schaetz: 'cw isofix waermepumpe', varianten: [
+  { marke: 'VW', modell: 'ID. Cross', bonus: [0, 2500], basis: 'vw-cross', masse: [4153, 1794, 1581], kofferraum_l: 475, cw: 0.28, wendekreis_m: 10.8, isofix: 2, waermepumpe: false, ncap: 'cross', schaetz: 'cw isofix waermepumpe', varianten: [
     ['Trend 37 kWh', 27995, 37, 324, 160, 11.0, 23, 750], ['Life 52 kWh', 36525, 52, 427, 160, 7.1, 24, 1200, { von: { preis_eur: 'em-cross' } }] ] },
-  { marke: 'VW', modell: 'ID.3 Neo', basis: 'vw-id3', masse: [4265, 1809, 1561], kofferraum_l: 383, cw: 0.265, wendekreis_m: 10.2, isofix: 2, waermepumpe: false, ncap: 'id3', schaetz: 'cw isofix waermepumpe anhaengelast_kg ncap', varianten: [
+  { marke: 'VW', modell: 'ID.3 Neo', bonus: [3000, 3000, 3000], basis: 'vw-id3', masse: [4265, 1809, 1561], kofferraum_l: 383, cw: 0.265, wendekreis_m: 10.2, isofix: 2, waermepumpe: false, ncap: 'id3', schaetz: 'cw isofix waermepumpe anhaengelast_kg ncap', varianten: [
     ['Trend 50 kWh', 33995, 50, 418, 160, 8.6, 24, 0], ['Life 58 kWh', 39195, 58, 494, 160, 8.0, 26, 0, { von: { preis_eur: 'iev-id3' } }], ['Life 79 kWh', 44995, 79, 631, 160, 7.1, 29, 0, { von: { preis_eur: 'iev-id3' } }] ] },
-  { marke: 'VW', modell: 'ID. Tiguan', basis: 'vw-tiguan', masse: [4618, 1855, 1635], kofferraum_l: 534, cw: 0.26, wendekreis_m: 10.2, isofix: 2, waermepumpe: false, ncap: 'id4', von: { cw: 'vwn-tiguan' }, schaetz: 'isofix waermepumpe ncap', varianten: [
+  { marke: 'VW', modell: 'ID. Tiguan', bonus: [4000, 4000, 4000], basis: 'vw-tiguan', masse: [4618, 1855, 1635], kofferraum_l: 534, cw: 0.26, wendekreis_m: 10.2, isofix: 2, waermepumpe: false, ncap: 'id4', von: { cw: 'vwn-tiguan' }, schaetz: 'isofix waermepumpe ncap', varianten: [
     ['Trend 58 kWh', 42695, 58, 455, 160, 8.5, 26, 1800], ['Life 77 kWh', 51350, 77, 607, 180, 6.6, 29, 2000, { von: { preis_eur: 'ams-tiguan' } }], ['Life 77 kWh 4MOTION', 53775, 77, 566, 180, 6.2, 29, 2000, { wendekreis_m: 11.6, von: { preis_eur: 'ams-tiguan' } }] ] },
-  { marke: 'VW', modell: 'ID.7', basis: 'vw-id7', masse: [4961, 1862, 1536], kofferraum_l: 532, cw: 0.234, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'id7', von: { cw: 'wp-id7' }, schaetz: 'isofix waermepumpe', varianten: [
+  { marke: 'VW', modell: 'ID.7', bonus: [5000, 6000], basis: 'vw-id7', masse: [4961, 1862, 1536], kofferraum_l: 532, cw: 0.234, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'id7', von: { cw: 'wp-id7' }, schaetz: 'isofix waermepumpe', varianten: [
     ['Pro 77 kWh', 54505, 77, 601, 180, 6.5, 27, 2000], ['Pro S 86 kWh', 59495, 86, 711, 180, 6.6, 26, 2000, { von: { preis_eur: 'vm-id7', beschleunigung_0_100_s: 'wp-id7', dc_10_80_min: 'wp-id7' } }] ] },
-  { marke: 'VW', modell: 'ID.7 Tourer', basis: 'vw-id7t', masse: [4961, 1862, 1551], kofferraum_l: 605, cw: 0.242, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'id7', von: { cw: 'wp-id7' }, schaetz: 'isofix waermepumpe', varianten: [
+  { marke: 'VW', modell: 'ID.7 Tourer', bonus: [5000, 6000], basis: 'vw-id7t', masse: [4961, 1862, 1551], kofferraum_l: 605, cw: 0.242, wendekreis_m: 10.9, isofix: 2, waermepumpe: false, ncap: 'id7', von: { cw: 'wp-id7' }, schaetz: 'isofix waermepumpe', varianten: [
     ['Pro 77 kWh', 55305, 77, 588, 180, 6.6, 27, 2000], ['Pro S 86 kWh', 60295, 86, 690, 180, 6.7, 26, 2000, { von: { preis_eur: 'adac-id7t', beschleunigung_0_100_s: 'wp-id7', dc_10_80_min: 'wp-id7' } }] ] },
 ];

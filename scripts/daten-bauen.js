@@ -1,28 +1,30 @@
 // Baut site/fahrzeuge.json aus data/fahrzeuge.js. Aufruf: npm run daten
 import { writeFileSync } from 'node:fs';
-import { QUELLEN, NCAP, MODELLE, ABGERUFEN } from '../data/fahrzeuge.js';
+import { QUELLEN, NCAP, MODELLE, ABGERUFEN, BONUS } from '../data/fahrzeuge.js';
 import { FELDER, pruefe } from '../site/modell.js';
 
 const SPALTEN = ['variante', 'preis_eur', 'batterie_netto_kwh', 'wltp_km', 'vmax_kmh', 'beschleunigung_0_100_s', 'dc_10_80_min', 'anhaengelast_kg'];
-const BELEGT = [...Object.keys(FELDER), 'waermepumpe', 'ncap'];
+const BELEGT = [...Object.keys(FELDER), 'waermepumpe', 'ncap', 'bonus_eur'];
 const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/\+/g, '-plus').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const worte = s => (s ?? '').split(' ').filter(Boolean);
 const fehler = [], liste = [];
 
-for (const m of MODELLE) for (const z of m.varianten) {
+for (const m of MODELLE) for (const [nr, z] of m.varianten.entries()) {
   const x = z[SPALTEN.length] ?? {}, w = Object.fromEntries(SPALTEN.map((s, i) => [s, z[i]]));
   const id = slug(`${m.marke} ${m.modell} ${w.variante}`), [l, b, h] = m.masse, test = m.ncap && NCAP[m.ncap];
   const flaeche = x.stirnflaeche_m2 ?? m.stirnflaeche_m2;
   const v = { id, marke: m.marke, modell: m.modell, ...w, cw: x.cw ?? m.cw, stirnflaeche_m2: flaeche ?? Math.round(0.85 * b * h / 1e4) / 100, waermepumpe: x.waermepumpe ?? m.waermepumpe,
     sitze: m.sitze ?? 5, kofferraum_l: m.kofferraum_l, isofix: m.isofix, laenge_mm: l, wendekreis_m: x.wendekreis_m ?? m.wendekreis_m,
     ncap: test ? { jahr: test[1], protokoll: test[1] >= 2026 ? 2026 : 2025, werte: test[2] } : null, bestellbar: x.bestellbar ?? true };
+  const bonus = m.bonus?.[nr]; if (m.bonus && m.bonus.length !== m.varianten.length) fehler.push(`${id}: bonus braucht einen Wert je Variante`);
+  if (bonus) Object.assign(v, { bonus_eur: bonus, bonus_bis: BONUS[m.marke].bis });
   // Reihenfolge: Angaben der Variante schlagen die des Modells, "geschätzt" schlägt eine Quelle derselben Ebene.
   const geschaetzt = [], je = {};
   for (const f of BELEGT) {
     if (v[f] === null || v[f] === undefined) continue;
     const schaetz = worte(x.schaetz).includes(f) || (!x.von?.[f] && worte(m.schaetz).includes(f)) || (f === 'stirnflaeche_m2' && !flaeche) || (f === 'sitze' && !m.sitze);
     if (schaetz) { geschaetzt.push(f); continue; }
-    const q = f === 'ncap' ? 'ncap' : x.von?.[f] ?? m.von?.[f] ?? m.basis;
+    const q = f === 'ncap' ? 'ncap' : f === 'bonus_eur' ? BONUS[m.marke].quelle(m.basis) : x.von?.[f] ?? m.von?.[f] ?? m.basis;
     if (q !== 'ncap' && !QUELLEN[q]) { fehler.push(`${id}: Quelle "${q}" unbekannt`); continue; }
     (je[q] ??= []).push(f);
   }
@@ -33,7 +35,7 @@ for (const m of MODELLE) for (const z of m.varianten) {
 }
 const doppelt = liste.map(v => v.id).filter((x, i, a) => a.indexOf(x) !== i); if (doppelt.length) fehler.push('id doppelt: ' + doppelt);
 if (fehler.length) { console.error(fehler.join('\n') + `\n${fehler.length} Fehler, nichts geschrieben`); process.exit(1); }
-const benutzt = new Set(MODELLE.flatMap(m => [m.basis, ...Object.values(m.von ?? {}), ...m.varianten.flatMap(z => Object.values(z[8]?.von ?? {}))]));
+const benutzt = new Set(MODELLE.flatMap(m => [m.basis, ...Object.values(m.von ?? {}), ...(m.bonus ? [BONUS[m.marke].quelle(m.basis)] : []), ...m.varianten.flatMap(z => Object.values(z[8]?.von ?? {}))]));
 const unbenutzt = Object.keys(QUELLEN).filter(q => !benutzt.has(q)); if (unbenutzt.length) console.log('Quellen ohne Verwendung:', unbenutzt.join(', '));
 writeFileSync(new URL('../site/fahrzeuge.json', import.meta.url), '[\n' + liste.map(v => JSON.stringify(v)).join(',\n') + '\n]\n');
 console.log(`${liste.length} Varianten aus ${MODELLE.length} Modellen geschrieben`);
