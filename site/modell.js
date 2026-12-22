@@ -1,7 +1,7 @@
 // Rechenmodell für Electric Analysis. Reine Funktionen, keine Abhängigkeit zur Seite.
 // Alle Annahmen stehen in STANDARD (vom Nutzer einstellbar) oder PHYSIK (fest).
 
-export const INDEX_VERSION = '0.4';
+export const INDEX_VERSION = '0.5';
 
 export const PHYSIK = {
   luftdichte: 1.2, luftdichteWinter: 1.29,  // kg/m³ bei ca. 20 °C und 0 °C
@@ -13,6 +13,7 @@ export const PHYSIK = {
   stoppMin: 6,                  // Abfahren, Anstecken, Zurückfahren je Ladestopp
   verkehrKmh: 100,              // Tempo auf Abschnitten mit Limit oder dichtem Verkehr
   anhaengerFaktor: 1.9,
+  alterungProJahr: 0.01, alterungProKm: 0.03 / 100000, // Kapazitätsverlust, trifft Aviloos Mediane (etwa 95 % bei 50.000 km, 90 % bei 150.000 km) grob
 };
 
 export const STANDARD = {
@@ -20,6 +21,7 @@ export const STANDARD = {
   freieFahrt: 70,               // % der Autobahnstrecke, die sich das Wunschtempo fahren lässt
   aufgaben: { urlaub: 10, dienst: 10, vollgas: 5, winter: 15, stadt: 10, familie: 15, anhaenger: 10, ncap: 15, landstrasse: 10 },
   aus: [],                      // Ids abgewählter Aufgaben
+  tests: true,                  // Autobahnverbrauch an unabhängige Messungen anpassen
   kosten: {
     modus: 'kaputt',            // 'kaputt' = Kaufpreis komplett abgefahren, 'verkauf' = Restwert abziehen
     jahre: 15, kmJahr: 15000, restwert: 45,
@@ -38,6 +40,10 @@ const klemme = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const punkte = (wert, null_, hundert) => 100 * klemme((wert - null_) / (hundert - null_));
 const da = (...x) => x.every(w => w !== null && w !== undefined);
 
+/** Restkapazität einer gebrauchten Batterie, neu = 1. */
+export const restkapazitaet = v => v.gebraucht ? Math.max(0.7, 1 - PHYSIK.alterungProJahr * v.gebraucht.alter_jahre - PHYSIK.alterungProKm * v.gebraucht.km) : 1;
+const akku = v => v.batterie_netto_kwh * restkapazitaet(v);
+
 /** Verbrauch ab Batterie in Wh/km. Der Luftwiderstand kommt aus cw × Fläche,
  *  alles Übrige wird so gewählt, dass die WLTP-Reichweite des Herstellers herauskommt. */
 export function verbrauch(v, kmh, { winter = false } = {}) {
@@ -45,7 +51,9 @@ export function verbrauch(v, kmh, { winter = false } = {}) {
   const wltp = v.batterie_netto_kwh * 1000 / v.wltp_km;
   const rest = Math.max(30, wltp - luft(P.luftdichte, P.wltpAeroKmh) - P.nebenKw * 1000 / P.wltpSchnittKmh);
   const nebenKw = P.nebenKw + (winter ? (v.waermepumpe ? P.heizungWpKw : P.heizungKw) : 0);
-  return luft(winter ? P.luftdichteWinter : P.luftdichte, kmh) + rest * (winter ? P.winterRollen : 1) + nebenKw * 1000 / kmh;
+  // Messungen gibt es für Autobahntempo. Ab 120 km/h zählt die Abweichung voll, darunter weniger, bis 60 km/h gar nicht.
+  const messung = 1 + ((v.messfaktor ?? 1) - 1) * klemme((kmh - 60) / 60);
+  return messung * (luft(winter ? P.luftdichteWinter : P.luftdichte, kmh) + rest * (winter ? P.winterRollen : 1) + nebenKw * 1000 / kmh);
 }
 
 /** Autobahn: ein Teil der Strecke im Wunschtempo (höchstens Vmax), der Rest im Verkehrstempo. */
@@ -60,7 +68,7 @@ export function autobahn(v, tempo, freiProzent) {
 /** Fahrt mit 100 % Start, Ladestopps 10 bis 80 %, Ankunft mit 10 %. */
 export function reise(v, km, tempo, frei) {
   const a = autobahn(v, tempo, frei), bedarf = a.whKm * km / 1000;
-  const start = 0.9 * v.batterie_netto_kwh, hub = 0.7 * v.batterie_netto_kwh;
+  const start = 0.9 * akku(v), hub = 0.7 * akku(v);
   const nachladen = Math.max(0, bedarf - start), stopps = nachladen > 0 ? Math.ceil(nachladen / hub - 1e-9) : 0;
   const ladeMin = nachladen / hub * v.dc_10_80_min + stopps * PHYSIK.stoppMin;
   return { stunden: a.stundenKm * km + ladeMin / 60, stopps, ladeMin, kwh: bedarf, kwhUnterwegs: nachladen, whKm: a.whKm };
@@ -81,13 +89,13 @@ export const AUFGABEN = [
     rechne(v, k) { const r = reise(v, 400, k.tempo.dienst, k.freieFahrt); return { ...r, punkte: punkte(r.stunden, 4.75, 3), info: reiseInfo(r) }; } },
   { id: 'vollgas', kat: 0, name: 'Schnelle Etappe', km: 200, tempo: true, regel: 'Reichweite 100 bis 10 % bei konstantem Tempo, 0 Punkte bei 120 km, 100 bei 400 km. K.-o., wenn das Auto das Tempo nicht erreicht.',
     rechne(v, k) {
-      const t = k.tempo.vollgas, wh = verbrauch(v, Math.min(t, v.vmax_kmh)), km = 900 * v.batterie_netto_kwh / wh, ko = v.vmax_kmh < t;
+      const t = k.tempo.vollgas, wh = verbrauch(v, Math.min(t, v.vmax_kmh)), km = 900 * akku(v) / wh, ko = v.vmax_kmh < t;
       const kwh = wh * 0.2;
-      return { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * v.batterie_netto_kwh), reichweite: ko ? null : km, punkte: ko ? 0 : punkte(km, 120, 400), info: ko ? `K.-o.: Vmax ${v.vmax_kmh} km/h` : `${Math.round(km)} km am Stück` };
+      return { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * akku(v)), reichweite: ko ? null : km, punkte: ko ? 0 : punkte(km, 120, 400), info: ko ? `K.-o.: Vmax ${v.vmax_kmh} km/h` : `${Math.round(km)} km am Stück` };
     } },
   { id: 'winter', kat: 1, name: 'Winterpendeln', km: 50, regel: 'Arbeitstage zu 50 km bei 0 °C ohne Nachladen, 0 Punkte bei 1 Tag, 100 bei 10 Tagen.',
     rechne(v) {
-      const wh = verbrauch(v, 70, { winter: true }), tage = 0.8 * PHYSIK.winterAkku * v.batterie_netto_kwh * 1000 / wh / 50;
+      const wh = verbrauch(v, 70, { winter: true }), tage = 0.8 * PHYSIK.winterAkku * akku(v) * 1000 / wh / 50;
       return { ...lokal(v, 50, wh), punkte: punkte(tage, 1, 10), info: `${tage.toFixed(1).replace('.', ',')} Tage ohne Laden` };
     } },
   { id: 'stadt', kat: 1, name: 'Stadt und Parken', km: 15, regel: 'Je zur Hälfte Wendekreis (12,5 bis 9,5 m) und Länge (5,00 bis 3,90 m).',
@@ -105,8 +113,8 @@ export const AUFGABEN = [
     } },
   { id: 'anhaenger', kat: 2, name: 'Anhänger ziehen', km: 200, regel: '60 % gebremste Anhängelast (750 bis 2.000 kg), 40 % Reichweite mit Anhänger (100 bis 300 km). K.-o. unter 750 kg.',
     rechne(v) {
-      const wh = verbrauch(v, 85) * PHYSIK.anhaengerFaktor, kwh = wh * 0.2, km = 900 * v.batterie_netto_kwh / wh;
-      const e = { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * v.batterie_netto_kwh) };
+      const wh = verbrauch(v, 85) * PHYSIK.anhaengerFaktor, kwh = wh * 0.2, km = 900 * akku(v) / wh;
+      const e = { kwh, kwhUnterwegs: Math.max(0, kwh - 0.9 * akku(v)) };
       if (!da(v.anhaengelast_kg)) return { ...e, punkte: null, info: 'Daten fehlen' };
       const ko = v.anhaengelast_kg < 750;
       return { ...e, punkte: ko ? 0 : 0.6 * punkte(v.anhaengelast_kg, 750, 2000) + 0.4 * punkte(km, 100, 300), info: ko ? 'K.-o.: Anhängelast unter 750 kg' : `${v.anhaengelast_kg.toLocaleString('de-DE')} kg, ${Math.round(km)} km weit` };
@@ -125,10 +133,13 @@ export const AUFGABEN = [
 export const bonusVon = (v, k) => k.rabatt !== 'liste' && v.bonus_eur && !(k.heute && v.bonus_bis && k.heute > v.bonus_bis) ? v.bonus_eur : 0;
 export const haendlerVon = (v, k) => k.rabatt === 'markt' ? v.haendler_eur ?? 0 : 0;
 export const rabattVon = (v, k) => bonusVon(v, k) + haendlerVon(v, k);
-export const kaufpreis = (v, k) => Math.max(0, v.preis_eur - rabattVon(v, k) - k.foerderung);
+// Die staatliche Förderung gibt es nur für Neuwagen.
+export const kaufpreis = (v, k) => Math.max(0, v.preis_eur - rabattVon(v, k) - (v.gebraucht ? 0 : k.foerderung));
+/** Jahre, auf die sich der Preis verteilt. Wer bis zum Ende fährt, hat bei einem Gebrauchten nur noch die Restlaufzeit. */
+export const nutzungsjahre = (v, k) => v.gebraucht && k.modus !== 'verkauf' ? Math.max(1, Math.min(k.jahre - v.gebraucht.alter_jahre, k.jahre - v.gebraucht.km / k.kmJahr)) : k.jahre;
 
 export function fixkostenProKm(v, k) {
-  const an = x => !k.aus.includes(x), kmGesamt = k.jahre * k.kmJahr;
+  const an = x => !k.aus.includes(x), kmGesamt = nutzungsjahre(v, k) * k.kmJahr;
   const netto = kaufpreis(v, k);
   const rest = k.modus === 'verkauf' ? Math.min(netto, (v.preis_eur - rabattVon(v, k)) * k.restwert / 100) : 0;
   return {
@@ -147,8 +158,9 @@ export function stromkosten(kwh, kwhUnterwegs, k) {
 /** Score und Kosten eines Fahrzeugs. Beide benutzen dieselben Aufgabengewichte. */
 export function bewerte(v, k = STANDARD) {
   const fix = fixkostenProKm(v, k.kosten), fixSumme = fix.kauf + fix.versicherung + fix.wartung;
+  const auto = k.tests === false ? { ...v, messfaktor: 1 } : v;
   const aufgaben = AUFGABEN.map(a => {
-    const e = a.rechne(v, k), aktiv = !k.aus.includes(a.id) && k.aufgaben[a.id] > 0;
+    const e = a.rechne(auto, k), aktiv = !k.aus.includes(a.id) && k.aufgaben[a.id] > 0;
     const strom100 = a.km ? stromkosten(e.kwh, e.kwhUnterwegs, k.kosten) / a.km * 100 : null;
     return { id: a.id, kat: a.kat, name: a.name, km: a.km, aktiv, gewicht: aktiv ? k.aufgaben[a.id] : 0, punkte: e.punkte, info: e.info, stunden: e.stunden ?? null, reichweite: e.reichweite ?? null,
       strom100, kosten100: a.km ? strom100 + fixSumme * 100 : null, kwh100: a.km ? e.kwh / a.km * 100 : null };
@@ -174,7 +186,7 @@ export function pareto(punkteListe) {
 
 // ---------- Datenprüfung ----------
 export const FELDER = {
-  preis_eur: ['Listenpreis brutto ohne Boni', 8000, 300000], batterie_netto_kwh: ['Batterie netto', 15, 150], wltp_km: ['WLTP-Reichweite kombiniert', 100, 1000],
+  preis_eur: ['Listenpreis brutto ohne Boni', 3000, 300000], batterie_netto_kwh: ['Batterie netto', 15, 150], wltp_km: ['WLTP-Reichweite kombiniert', 100, 1000],
   vmax_kmh: ['Höchstgeschwindigkeit', 90, 350], beschleunigung_0_100_s: ['0 bis 100 km/h', 1.5, 25], cw: ['Luftwiderstandsbeiwert', 0.17, 0.45], stirnflaeche_m2: ['Stirnfläche', 1.8, 3.6],
   dc_10_80_min: ['Schnellladen 10 bis 80 %', 8, 90], sitze: ['Sitzplätze', 2, 9], kofferraum_l: ['Kofferraum', 50, 2500],
   isofix: ['Isofix-Plätze', 0, 6, 'optional'], anhaengelast_kg: ['Anhängelast gebremst', 0, 3500, 'optional'], laenge_mm: ['Länge', 2500, 6000, 'optional'], wendekreis_m: ['Wendekreis', 7, 15, 'optional'], bonus_eur: ['Nachlass des Herstellers', 0, 30000, 'optional'], haendler_eur: ['Üblicher Händlerrabatt', 0, 60000, 'optional'],
@@ -199,6 +211,8 @@ export function pruefe(v) {
   if (v.batterie_netto_kwh && v.wltp_km) { const w = v.batterie_netto_kwh / v.wltp_km * 100; if (w < 9 || w > 32) f.push(`Batterie und WLTP-Reichweite passen nicht zusammen (${w.toFixed(1)} kWh/100 km)`); }
   if (v.bonus_eur && !/^\d{4}-\d{2}-\d{2}$/.test(v.bonus_bis ?? '')) f.push('bonus_bis (Ende der Aktion, JJJJ-MM-TT) fehlt');
   if ((v.bonus_eur ?? 0) + (v.haendler_eur ?? 0) >= v.preis_eur) f.push('Rabatte sind höher als der Preis');
+  if (v.gebraucht && !(v.gebraucht.alter_jahre > 0 && v.gebraucht.alter_jahre <= 15 && v.gebraucht.km > 0 && v.gebraucht.km <= 300000 && v.gebraucht.baujahr >= 2010)) f.push('gebraucht braucht alter_jahre, km und baujahr');
+  if (v.messfaktor !== undefined && !(v.messfaktor >= 0.7 && v.messfaktor <= 1.5)) f.push(`messfaktor = ${v.messfaktor} liegt außerhalb von 0.7 bis 1.5`);
   if (!v.testdaten) {
     if (!v.version?.name || !/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(v.version.seit ?? '')) f.push('version braucht name und seit (JJJJ oder JJJJ-MM)');
     const belegt = new Set();

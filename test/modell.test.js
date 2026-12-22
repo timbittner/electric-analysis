@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte } from '../site/modell.js';
+import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, kaufpreis, punkte, nutzungsjahre, restkapazitaet } from '../site/modell.js';
 const alle = JSON.parse(readFileSync(new URL('./testfahrzeuge.json', import.meta.url)));
 const echt = JSON.parse(readFileSync(new URL('../site/fahrzeuge.json', import.meta.url)));
 const v = alle.find(x => x.id === 'test-kompakt-58'), konf = f => { const k = structuredClone(STANDARD); f(k); return k; };
@@ -67,8 +67,10 @@ test('Prüfung: Testdaten gültig, echte Daten brauchen Quellen', () => {
 test('Echte Daten: gültig, mit Quelle und aktuell aus data/fahrzeuge.js gebaut', async () => {
   for (const x of echt) assert.deepEqual(pruefe(x), [], x.id);
   assert.equal(new Set(echt.map(x => x.id)).size, echt.length); assert.ok(echt.every(x => !x.testdaten));
-  const { MODELLE } = await import('../data/fahrzeuge.js');
-  assert.deepEqual(echt.map(x => [x.modell, x.variante, x.preis_eur, x.wltp_km]), MODELLE.flatMap(m => m.varianten.map(z => [m.modell, z[0], z[1], z[3]])), 'npm run daten fehlt');
+  const { MODELLE } = await import('../data/fahrzeuge.js'), { GEBRAUCHT } = await import('../data/gebraucht.js');
+  assert.deepEqual(echt.map(x => [x.modell, x.variante, x.preis_eur, x.wltp_km]), [...MODELLE, ...GEBRAUCHT].flatMap(m => m.varianten.map(z => [m.modell, z[0], z[1], z[3]])), 'npm run daten fehlt');
+  for (const x of echt.filter(x => x.gebraucht)) assert.ok(x.gebraucht.baujahr + x.gebraucht.alter_jahre === 2026 && !x.haendler_eur && !x.bonus_eur && x.id.startsWith('g-'), x.id);
+  assert.ok(echt.every(x => x.messfaktor > 0.85 && x.messfaktor < 1.2), 'Messfaktor unplausibel');
 });
 test('Euro NCAP: beide Verfahren werden gelesen, falsche Form wird gemeldet', () => {
   const neu = bewerte({ ...v, ncap: { jahr: 2026, protokoll: 2026, werte: [73, 83, 86, 95] } }).aufgaben.find(a => a.id === 'ncap');
@@ -96,7 +98,30 @@ test('Üblicher Rabatt: kommt zum Bonus dazu, bleibt nach dessen Ende und ist ei
   assert.equal(kaufpreis(w, { ...k, heute: '2027-01-01' }), p - 2000); assert.ok(pruefe({ ...w, haendler_eur: p }).length);
 });
 test('Echte Rabatte: jede Variante hat einen Wert, Summe mit Bonus höchstens ein Drittel', () => {
-  for (const x of echt) { const a = ((x.bonus_eur ?? 0) + x.haendler_eur) / x.preis_eur; assert.ok(Number.isInteger(x.haendler_eur) && a >= 0 && a < 1 / 3, `${x.id} ${a}`); }
+  for (const x of echt.filter(x => !x.gebraucht)) { const a = ((x.bonus_eur ?? 0) + x.haendler_eur) / x.preis_eur; assert.ok(Number.isInteger(x.haendler_eur) && a >= 0 && a < 1 / 3, `${x.id} ${a}`); }
   for (const x of echt) for (const q of x.quellen) assert.equal(new Set(q.felder).size, q.felder.length, `${x.id}: Feld doppelt`);
-  assert.ok(echt.filter(x => x.marke === 'Tesla').every(x => x.haendler_eur === 0));
+  assert.ok(echt.filter(x => x.marke === 'Tesla').every(x => !x.haendler_eur));
+});
+test('Messungen: Temperatur zählt mit, eine einzelne Messung nur halb, ohne Test gilt das Mittel', async () => {
+  const { abweichung, faktoren } = await import('../scripts/messungen.js'), nah = (x, y) => assert.ok(Math.abs(x - y) < 2e-3, `${x} statt ${y}`);
+  const auto = (id, modell) => ({ ...v, id, modell }), a = auto('a', 'A'), a2 = auto('a2', 'A'), b = auto('b', 'B'), c = auto('c', 'C');
+  const warm = verbrauch(v, 130) / 10, kalt = verbrauch(v, 130, { winter: true }) / 10, m = (id, x, rest = {}) => ({ id, art: 'autobahn', kwh: warm * x, kmh: 130, temp: 20, passt: 'genau', ...rest });
+  nah(abweichung(m('a', 1.1), a), 1.1); nah(abweichung({ ...m('a', 1), kwh: kalt, temp: 0 }, a), 1); nah(abweichung(m('a', 1 / 0.9, { lv: true }), a), 1);
+  assert.equal(abweichung(m('a', 1, { passt: 'anders' }), a), null); nah(abweichung({ ...m('a', 1), kwh: undefined, km: v.batterie_netto_kwh / warm * 100 }, a), 1); assert.equal(abweichung({ ...m('a', 1), art: 'winter' }, a), null);
+  const autos = [a, a2, b, c], r = faktoren(autos, [m('a', 1.21), m('b', 1)]);
+  nah(r.mitte, 1.105); assert.deepEqual(autos.map(x => x.messart), ['eigen', 'modell', 'eigen', 'mittel']);
+  nah(a.messfaktor, Math.sqrt(1.21 * 1.105)); assert.ok(a2.messfaktor > c.messfaktor && a2.messfaktor < a.messfaktor); nah(c.messfaktor, 1.105); assert.ok(b.messfaktor > 1 && b.messfaktor < 1.105);
+});
+test('Messfaktor wirkt auf der Autobahn, nicht in der Stadt, und ist abschaltbar', () => {
+  const w = { ...v, messfaktor: 1.1 };
+  assert.ok(Math.abs(verbrauch(w, 130) / verbrauch(v, 130) - 1.1) < 1e-9); assert.equal(verbrauch(w, 50), verbrauch(v, 50));
+  assert.equal(bewerte(w, { ...STANDARD, tests: false }).score, bewerte(v).score); assert.ok(bewerte(w).score < bewerte(v).score);
+});
+test('Gebrauchte: Restlaufzeit, gealterte Batterie, keine Förderung', () => {
+  const g = { ...v, gebraucht: { alter_jahre: 3, km: 45000, baujahr: 2023 } }, k = STANDARD.kosten;
+  assert.equal(nutzungsjahre(g, k), 12); assert.equal(nutzungsjahre({ ...g, gebraucht: { ...g.gebraucht, km: 90000 } }, k), 9);
+  assert.equal(nutzungsjahre(g, { ...k, modus: 'verkauf', jahre: 5 }), 5); assert.equal(nutzungsjahre(v, k), 15);
+  assert.equal(kaufpreis(g, { ...k, foerderung: 6000 }), v.preis_eur); assert.ok(restkapazitaet(g) < 1 && restkapazitaet(g) > 0.9); assert.equal(restkapazitaet(v), 1);
+  const weit = x => bewerte(x).aufgaben.find(a => a.id === 'vollgas').reichweite;
+  assert.ok(Math.abs(weit(g) / weit(v) - restkapazitaet(g)) < 1e-9); assert.ok(pruefe({ ...g, gebraucht: { alter_jahre: 3 } }).length);
 });
