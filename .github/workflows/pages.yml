@@ -1,0 +1,26 @@
+# Stellt den Ordner site/ auf GitHub Pages. Läuft nur, wenn du ihn startest: Actions > GitHub Pages > Run workflow.
+# Vorher einmal: Settings > Pages > Source auf "GitHub Actions" stellen. Die Seite ist danach öffentlich.
+name: GitHub Pages
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm test
+      - run: npm run pruefen
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: seite
+        uses: actions/deploy-pages@v5

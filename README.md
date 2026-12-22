@@ -23,6 +23,7 @@ Danach http://localhost:8000 öffnen. Es gibt keinen Build-Schritt und keine Abh
 | `scripts/daten-bauen.js` | Baut daraus `site/fahrzeuge.json`, Aufruf mit `npm run daten` |
 | `site/fahrzeuge.json` | Erzeugte Daten für die Seite, nicht von Hand ändern |
 | `data/evdb/` | Freie Fahrzeugdatenbank evdb als SQLite, nur zum Abgleich und für Lücken |
+| `.github/workflows/pages.yml` | Stellt `site/` auf Knopfdruck auf GitHub Pages |
 | `test/` | Tests, Aufruf mit `npm test` |
 
 Eine Aufgabe ändern oder ergänzen: Eintrag in `AUFGABEN` und Gewicht in `STANDARD.aufgaben`. Danach `INDEX_VERSION` erhöhen, denn alte Scores sind dann nicht mehr vergleichbar.
@@ -57,6 +58,16 @@ Eine Zeile in `data/tests.js` je Messung. `passt: 'genau'` heißt gleiche Batter
 `gebraucht` nennt `baujahr`, `alter_jahre` und `km`, für die der Preis gilt. Preis und Laufleistung müssen aus derselben Quelle kommen. Preislisten nach DAT oder Schwacke nicht mit Inseraten mischen, sonst gewinnt das Auto mit der billigsten Quelle. Mischt ein Durchschnitt mehrere Versionen, steht das in `preis_fuer`, und der Preis kommt zu der Version, für die er eher zu hoch ist.
 
 Die Batterie verliert im Modell 1 % je Jahr und 3 % je 100.000 km. Das liegt nahe an den Medianen von [Aviloo](https://ecomento.de/2026/09/03/batteriegesundheit-gebrauchter-e-autos-aviloo-wertet-500-000-tests-aus/). [Geotab](https://www.geotab.com/press-release/ev-battery-health-degradation-fast-charging-study/) kommt mit 2,3 % je Jahr auf mehr.
+
+## Auf GitHub Pages stellen
+
+Die Seite läuft ohne Server und lädt nichts von fremden Adressen, auch die Schriften liegen in `site/fonts/`.
+
+1. Bei einem privaten Repo braucht es GitHub Pro oder einen höheren Plan. Mit dem kostenlosen Plan muss das Repo öffentlich sein.
+2. Unter Settings > Pages die Source auf "GitHub Actions" stellen.
+3. Unter Actions den Ablauf "GitHub Pages" mit "Run workflow" starten. Er prüft erst Tests und Daten und lädt dann `site/` hoch.
+
+Die Seite ist danach für jeden im Netz sichtbar, auch wenn das Repo privat bleibt. Neue Stände gehen nur auf Knopfdruck online, nicht bei jedem Push.
 
 ## Bekannte Schwächen der Daten
 
