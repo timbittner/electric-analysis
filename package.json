@@ -1,0 +1,11 @@
+{
+  "name": "electric-analysis",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "daten": "node scripts/daten-bauen.js",
+    "pruefen": "node scripts/pruefen.js"
+  }
+}

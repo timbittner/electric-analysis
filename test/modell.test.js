@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { STANDARD, AUFGABEN, verbrauch, reise, bewerte, pareto, pruefe, fixkostenProKm, punkte } from '../site/modell.js';
+const alle = JSON.parse(readFileSync(new URL('./testfahrzeuge.json', import.meta.url)));
+const echt = JSON.parse(readFileSync(new URL('../site/fahrzeuge.json', import.meta.url)));
+const v = alle.find(x => x.id === 'test-kompakt-58'), konf = f => { const k = structuredClone(STANDARD); f(k); return k; };
+
+test('Standardgewichte ergeben 100, je Kategorie 25', () => {
+  const s = [0, 0, 0, 0]; for (const a of AUFGABEN) s[a.kat] += STANDARD.aufgaben[a.id];
+  assert.deepEqual(s, [25, 25, 25, 25]);
+});
+test('Verbrauch steigt mit Tempo und im Winter', () => {
+  const t = [100, 130, 150, 160].map(x => verbrauch(v, x));
+  assert.ok(t.every((x, i) => !i || x > t[i - 1]));
+  assert.ok(verbrauch(v, 70, { winter: true }) > verbrauch(v, 70));
+});
+test('Verbrauch bei 130 liegt für alle Fahrzeuge im plausiblen Bereich', () => {
+  for (const x of [...alle, ...echt]) { const w = verbrauch(x, 130) / 10; assert.ok(w > 13 && w < 33, `${x.id}: ${w}`); }
+});
+test('Reise: Stopps und Energiebilanz stimmen', () => {
+  const r = reise(v, 800, 130, 70);
+  assert.ok(Math.abs(r.kwh - 0.9 * v.batterie_netto_kwh - r.kwhUnterwegs) < 1e-9);
+  assert.equal(r.stopps, Math.ceil(r.kwhUnterwegs / (0.7 * v.batterie_netto_kwh)));
+  assert.equal(reise(v, 100, 130, 70).stopps, 0);
+});
+test('Vmax begrenzt das Tempo, schnelle Etappe wird K.-o.', () => {
+  const langsam = { ...v, vmax_kmh: 150 };
+  assert.equal(reise(langsam, 400, 160, 70).stunden, reise(langsam, 400, 150, 70).stunden);
+  assert.equal(bewerte(langsam).aufgaben.find(a => a.id === 'vollgas').punkte, 0);
+});
+test('Fahren bis kaputt: Kaufpreis bleibt drin, Restwert spielt keine Rolle', () => {
+  const k = STANDARD.kosten;
+  assert.equal(fixkostenProKm(v, k).kauf, v.preis_eur / (k.jahre * k.kmJahr));
+  assert.equal(fixkostenProKm(v, { ...k, restwert: 99 }).kauf, fixkostenProKm(v, k).kauf);
+  assert.ok(fixkostenProKm(v, { ...k, modus: 'verkauf' }).kauf < fixkostenProKm(v, k).kauf);
+});
+test('Kostenanteile ergeben die Gesamtkosten, auch mit abgewählten Posten', () => {
+  for (const aus of [[], ['kauf'], ['strom', 'wartung']]) {
+    const b = bewerte(v, konf(k => { k.kosten.aus = aus; }));
+    assert.ok(Math.abs(Object.values(b.anteile).reduce((s, x) => s + x, 0) - b.kosten100) < 1e-9);
+  }
+});
+test('Abgewählte Aufgaben zählen weder im Score noch in den Kosten', () => {
+  const nur = bewerte(v, konf(k => { k.aus = AUFGABEN.map(a => a.id).filter(x => x !== 'winter'); })), w = nur.aufgaben.find(a => a.id === 'winter');
+  assert.ok(Math.abs(nur.score - w.punkte) < 1e-9); assert.ok(Math.abs(nur.kosten100 - w.kosten100) < 1e-9);
+  const nichts = bewerte(v, konf(k => { k.aus = AUFGABEN.map(a => a.id); })); assert.equal(nichts.score, null); assert.equal(nichts.kosten100, null);
+});
+test('Fehlende Daten werden markiert statt mit 0 bewertet', () => {
+  const b = bewerte({ ...v, ncap: null }); assert.ok(b.unvollstaendig); assert.ok(b.score > 0);
+});
+test('Pareto-Linie enthält genau die nicht dominierten Punkte', () => {
+  const p = alle.map(x => { const b = bewerte(x); return { id: x.id, x: b.kosten100, y: b.score }; });
+  const erwartet = p.filter(a => !p.some(b => b !== a && b.x <= a.x && b.y >= a.y && (b.x < a.x || b.y > a.y))).map(a => a.id).sort();
+  assert.deepEqual(pareto(p).map(a => a.id).sort(), erwartet);
+});
+test('Punkte bleiben zwischen 0 und 100', () => { assert.equal(punkte(5, 10, 4) > 0, true); assert.equal(punkte(20, 10, 4), 0); assert.equal(punkte(1, 10, 4), 100); });
+test('Prüfung: Testdaten gültig, echte Daten brauchen Quellen', () => {
+  for (const x of alle) assert.deepEqual(pruefe(x), []);
+  assert.ok(pruefe({ ...v, testdaten: false }).some(x => x.includes('Quelle')));
+  assert.ok(pruefe({ ...v, wltp_km: 900 }).length); assert.ok(pruefe({ ...v, preis_eur: '34900' }).length);
+  const felder = Object.keys(v).filter(x => !['id', 'marke', 'modell', 'variante', 'testdaten', 'bestellbar'].includes(x));
+  assert.deepEqual(pruefe({ ...v, testdaten: false, quellen: [{ url: 'https://example.com', art: 'hersteller', abgerufen: '2026-12-22', felder }] }), []);
+});
+test('Echte Daten: gültig, mit Quelle und aktuell aus data/fahrzeuge.js gebaut', async () => {
+  for (const x of echt) assert.deepEqual(pruefe(x), [], x.id);
+  assert.equal(new Set(echt.map(x => x.id)).size, echt.length); assert.ok(echt.every(x => !x.testdaten));
+  const { MODELLE } = await import('../data/fahrzeuge.js');
+  assert.deepEqual(echt.map(x => [x.modell, x.variante, x.preis_eur, x.wltp_km]), MODELLE.flatMap(m => m.varianten.map(z => [m.modell, z[0], z[1], z[3]])), 'npm run daten fehlt');
+});
+test('Euro NCAP: beide Verfahren werden gelesen, falsche Form wird gemeldet', () => {
+  const neu = bewerte({ ...v, ncap: { jahr: 2026, protokoll: 2026, werte: [73, 83, 86, 95] } }).aufgaben.find(a => a.id === 'ncap');
+  assert.ok(Math.abs(neu.punkte - (84.25 - 50) / 45 * 100) < 1e-9); assert.match(neu.info, /neues Verfahren/);
+  assert.ok(pruefe({ ...v, ncap: { jahr: 2025, erwachsene: 80 } }).length);
+});
